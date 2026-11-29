@@ -64,20 +64,13 @@ uv run --frozen python scripts/aggregate.py \
 ## 已发布订阅统计
 
 <!--STATS-->
-更新于 **2026-11-29 07:44:35 北京时间**，共 **1947** 个去重节点
+更新于 **2026-11-29 13:30:47 北京时间**，共 **45** 条节点、**25** 个已通过跨时段复验的国家和地区。
 
-| 上游源 | 节点数 |
+| 上游源 | 发布节点 |
 |---|---|
-| onlyactions | 1034 |
-| zueston | 436 |
-| shifeiquan | 137 |
-| snakem982 | 40 |
-| 0xRadikal | 111 |
-| nodesradar | 35 |
-| 735754647 | 134 |
-| Barabama | 9 |
-| anaer | 3 |
-| MhdiTaheri | 8 |
+| onlyactions | 39 |
+| zueston | 5 |
+| 735754647 | 1 |
 <!--/STATS-->
 
 ## 声明

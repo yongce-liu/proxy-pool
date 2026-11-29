@@ -1,0 +1,520 @@
+{
+  "mode": "release",
+  "supplement_regions": [
+    "TR",
+    "ID",
+    "TW",
+    "FI",
+    "KZ",
+    "LI",
+    "CZ",
+    "LK"
+  ],
+  "probe": {
+    "baseline_country": "JP",
+    "second_targets": [
+      "https://www.gstatic.com/generate_204",
+      "https://en.wikipedia.org/robots.txt"
+    ],
+    "scheduled": 28,
+    "attempted": 28,
+    "passed": 17,
+    "outcomes": {
+      "passed": 17,
+      "trace-failed": 7,
+      "non-public": 3,
+      "second-target-failed": 1
+    },
+    "sources": {
+      "onlyactions": {
+        "passed": 12
+      },
+      "0xRadikal": {
+        "trace-failed": 2,
+        "non-public": 3
+      },
+      "zueston": {
+        "passed": 5,
+        "trace-failed": 2
+      },
+      "ProxyScrape": {
+        "trace-failed": 2,
+        "second-target-failed": 1
+      },
+      "735754647": {
+        "trace-failed": 1
+      }
+    },
+    "reclassified": [
+      {
+        "hint": "AU",
+        "exit": "SG",
+        "source": "onlyactions"
+      },
+      {
+        "hint": "LK",
+        "exit": "SG",
+        "source": "onlyactions"
+      },
+      {
+        "hint": null,
+        "exit": "US",
+        "source": "zueston"
+      },
+      {
+        "hint": "PH",
+        "exit": "FR",
+        "source": "zueston"
+      },
+      {
+        "hint": "UA",
+        "exit": "ES",
+        "source": "zueston"
+      },
+      {
+        "hint": "AE",
+        "exit": "SG",
+        "source": "zueston"
+      },
+      {
+        "hint": "SI",
+        "exit": "SG",
+        "source": "zueston"
+      },
+      {
+        "hint": "AU",
+        "exit": "CA",
+        "source": "onlyactions"
+      }
+    ],
+    "elapsed_seconds": 13.7
+  },
+  "sources": {
+    "onlyactions": 1072,
+    "zueston": 619,
+    "735754647": 840,
+    "0xRadikal": 396,
+    "nodesradar": 165,
+    "shifeiquan": 144,
+    "snakem982": 52,
+    "learnLi": 207,
+    "FastNodes": 298,
+    "Barabama": 6,
+    "anaer": 3,
+    "MhdiTaheri": 3,
+    "ProxyScrape": 64,
+    "FastNodes/by-country": 71
+  },
+  "regions": {
+    "AE": {
+      "candidates": 12,
+      "passed_nodes": 1,
+      "profile_nodes": 1,
+      "qualified_nodes": 1
+    },
+    "AL": {
+      "candidates": 3,
+      "passed_nodes": 2,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "AM": {
+      "candidates": 2,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "AR": {
+      "candidates": 19,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "AT": {
+      "candidates": 9,
+      "passed_nodes": 2,
+      "profile_nodes": 2,
+      "qualified_nodes": 2
+    },
+    "AU": {
+      "candidates": 14,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "BE": {
+      "candidates": 2,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "BG": {
+      "candidates": 14,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "BR": {
+      "candidates": 15,
+      "passed_nodes": 2,
+      "profile_nodes": 1,
+      "qualified_nodes": 1
+    },
+    "BY": {
+      "candidates": 9,
+      "passed_nodes": 2,
+      "profile_nodes": 1,
+      "qualified_nodes": 1
+    },
+    "BZ": {
+      "candidates": 1,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "CA": {
+      "candidates": 197,
+      "passed_nodes": 7,
+      "profile_nodes": 3,
+      "qualified_nodes": 3
+    },
+    "CH": {
+      "candidates": 32,
+      "passed_nodes": 3,
+      "profile_nodes": 2,
+      "qualified_nodes": 2
+    },
+    "CN": {
+      "candidates": 4,
+      "passed_nodes": 2,
+      "profile_nodes": 1,
+      "qualified_nodes": 1
+    },
+    "CR": {
+      "candidates": 1,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "CY": {
+      "candidates": 8,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "CZ": {
+      "candidates": 23,
+      "passed_nodes": 1,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "DE": {
+      "candidates": 347,
+      "passed_nodes": 2,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "DK": {
+      "candidates": 3,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "DO": {
+      "candidates": 1,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "EE": {
+      "candidates": 10,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "ES": {
+      "candidates": 39,
+      "passed_nodes": 3,
+      "profile_nodes": 3,
+      "qualified_nodes": 3
+    },
+    "FI": {
+      "candidates": 69,
+      "passed_nodes": 2,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "FR": {
+      "candidates": 161,
+      "passed_nodes": 3,
+      "profile_nodes": 3,
+      "qualified_nodes": 3
+    },
+    "GB": {
+      "candidates": 92,
+      "passed_nodes": 2,
+      "profile_nodes": 2,
+      "qualified_nodes": 2
+    },
+    "GR": {
+      "candidates": 3,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "HK": {
+      "candidates": 148,
+      "passed_nodes": 1,
+      "profile_nodes": 1,
+      "qualified_nodes": 1
+    },
+    "ID": {
+      "candidates": 79,
+      "passed_nodes": 2,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "IE": {
+      "candidates": 5,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "IL": {
+      "candidates": 28,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "IN": {
+      "candidates": 27,
+      "passed_nodes": 1,
+      "profile_nodes": 1,
+      "qualified_nodes": 1
+    },
+    "IR": {
+      "candidates": 7,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "IT": {
+      "candidates": 44,
+      "passed_nodes": 2,
+      "profile_nodes": 2,
+      "qualified_nodes": 2
+    },
+    "JO": {
+      "candidates": 1,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "JP": {
+      "candidates": 301,
+      "passed_nodes": 2,
+      "profile_nodes": 2,
+      "qualified_nodes": 2
+    },
+    "KR": {
+      "candidates": 60,
+      "passed_nodes": 1,
+      "profile_nodes": 1,
+      "qualified_nodes": 1
+    },
+    "KZ": {
+      "candidates": 39,
+      "passed_nodes": 1,
+      "profile_nodes": 1,
+      "qualified_nodes": 1
+    },
+    "LI": {
+      "candidates": 1,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "LK": {
+      "candidates": 2,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "LT": {
+      "candidates": 14,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "LU": {
+      "candidates": 8,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "LV": {
+      "candidates": 11,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "MD": {
+      "candidates": 2,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "MK": {
+      "candidates": 1,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "MT": {
+      "candidates": 1,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "MY": {
+      "candidates": 3,
+      "passed_nodes": 2,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "NL": {
+      "candidates": 439,
+      "passed_nodes": 3,
+      "profile_nodes": 3,
+      "qualified_nodes": 3
+    },
+    "NO": {
+      "candidates": 1,
+      "passed_nodes": 1,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "NZ": {
+      "candidates": 2,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "PH": {
+      "candidates": 2,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "PL": {
+      "candidates": 41,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "RO": {
+      "candidates": 14,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "RS": {
+      "candidates": 2,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "RU": {
+      "candidates": 103,
+      "passed_nodes": 2,
+      "profile_nodes": 2,
+      "qualified_nodes": 2
+    },
+    "SA": {
+      "candidates": 3,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "SC": {
+      "candidates": 12,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "SE": {
+      "candidates": 41,
+      "passed_nodes": 1,
+      "profile_nodes": 1,
+      "qualified_nodes": 1
+    },
+    "SG": {
+      "candidates": 134,
+      "passed_nodes": 14,
+      "profile_nodes": 3,
+      "qualified_nodes": 3
+    },
+    "SI": {
+      "candidates": 1,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "SK": {
+      "candidates": 4,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "TH": {
+      "candidates": 56,
+      "passed_nodes": 2,
+      "profile_nodes": 2,
+      "qualified_nodes": 2
+    },
+    "TR": {
+      "candidates": 45,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "TW": {
+      "candidates": 56,
+      "passed_nodes": 1,
+      "profile_nodes": 1,
+      "qualified_nodes": 1
+    },
+    "UA": {
+      "candidates": 2,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "US": {
+      "candidates": 866,
+      "passed_nodes": 3,
+      "profile_nodes": 3,
+      "qualified_nodes": 3
+    },
+    "VN": {
+      "candidates": 9,
+      "passed_nodes": 1,
+      "profile_nodes": 1,
+      "qualified_nodes": 1
+    },
+    "ZA": {
+      "candidates": 6,
+      "passed_nodes": 2,
+      "profile_nodes": 2,
+      "qualified_nodes": 2
+    }
+  },
+  "profile_nodes": 45,
+  "profile_regions": 25,
+  "single_node_groups": 11,
+  "qualified_regions": 25,
+  "qualified_nodes": 45,
+  "verified_regions": 32,
+  "as_of": "2026-11-29T13:30:47+08:00",
+  "elapsed_seconds": 32.66
+}
