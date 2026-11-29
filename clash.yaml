@@ -58,27 +58,8 @@ proxies:
   password: shadowsocks
   udp: true
 - name: 🇸🇬 新加坡 01
-  type: vmess
-  server: 149.88.23.202
-  port: 18000
-  uuid: f8c8dc3d-0d37-46b0-8b34-a7232882fcfe
-  alterId: 0
-  cipher: auto
-  udp: true
-- name: 🇸🇬 新加坡 02
   type: vless
-  server: 170.114.46.6
-  port: 8080
-  uuid: 990bf436-f1b9-4e7f-857d-14378acc4ae5
-  udp: true
-  network: ws
-  ws-opts:
-    path: /
-    headers:
-      Host: free.nadun.store
-- name: 🇸🇬 新加坡 03
-  type: vless
-  server: 92.53.189.7
+  server: 188.42.89.7
   port: 8443
   uuid: 7967bf59-57e3-4cde-9898-527b0fe60022
   udp: true
@@ -90,6 +71,25 @@ proxies:
     path: /dula?Telegram-WangCai2
     headers:
       Host: speed.dulacloud.store
+- name: 🇸🇬 新加坡 02
+  type: vmess
+  server: 149.88.23.202
+  port: 18000
+  uuid: f8c8dc3d-0d37-46b0-8b34-a7232882fcfe
+  alterId: 0
+  cipher: auto
+  udp: true
+- name: 🇸🇬 新加坡 03
+  type: vless
+  server: 170.114.46.6
+  port: 8080
+  uuid: 990bf436-f1b9-4e7f-857d-14378acc4ae5
+  udp: true
+  network: ws
+  ws-opts:
+    path: /
+    headers:
+      Host: free.nadun.store
 - name: 🇰🇷 韩国 01
   type: vmess
   server: 140.238.2.250
@@ -257,6 +257,20 @@ proxies:
   cipher: chacha20-ietf-poly1305
   password: qItG8SueYQcP
   udp: true
+- name: 🇫🇮 芬兰 01
+  type: vless
+  server: 45.15.161.5
+  port: 443
+  uuid: 018cc321-b683-400c-84df-9f94fc14e44f
+  udp: true
+  flow: xtls-rprx-vision
+  tls: true
+  skip-cert-verify: true
+  servername: c3f5cb9e.fi23.h1clayd.shop
+  client-fingerprint: firefox
+  reality-opts:
+    public-key: IPe3TKJ84tWTMFnJH2ZtO93O_F548wzGKcs2Q00aCn4
+    short-id: aaf5efcafe9a1b1e
 - name: 🇫🇷 法国 01
   type: vmess
   server: 79.137.99.183
@@ -444,6 +458,7 @@ proxy-groups:
   - 🇨🇭 瑞士
   - 🇨🇳 中国
   - 🇪🇸 西班牙
+  - 🇫🇮 芬兰
   - 🇫🇷 法国
   - 🇬🇧 英国
   - 🇮🇳 印度
@@ -593,6 +608,15 @@ proxy-groups:
   - 🇪🇸 西班牙 01
   - 🇪🇸 西班牙 02
   - 🇪🇸 西班牙 03
+- name: 🇫🇮 芬兰
+  type: fallback
+  url: https://www.cloudflare.com/robots.txt
+  interval: 300
+  timeout: 7000
+  expected-status: '200'
+  lazy: true
+  proxies:
+  - 🇫🇮 芬兰 01
 - name: 🇫🇷 法国
   type: fallback
   url: https://www.cloudflare.com/robots.txt
