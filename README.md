@@ -24,7 +24,7 @@ https://raw.githubusercontent.com/yongce-liu/proxy-pool/main/v2ray.txt
 
 打开 **🚀 节点选择** 后直接选国家或地区。组名固定，节点名采用 `🇯🇵 日本 01` 这类短名称。每组有 1–3 个不同入口主机，优先选不同出口网段。Mihomo 的 `fallback` 按组内顺序选择健康节点。
 
-上游出口标注用于挑选候选。正式组按真实代理请求观测到的出口国家归类。节点须在最近 24 小时内相隔至少一小时两次完成出口核对，并通过 Google 或维基百科的 HTTPS 请求。出口改变时撤下原地区记录，连续两次连接失败时暂停发布。一个节点通过复验即可开组。
+上游出口标注用于挑选候选。正式组只采用中国大陆探测记录。每次验证先用 IPIP 和 Cloudflare 校准直连出口，再确认隔离的 Mihomo 使用同一出口。节点须在最近 24 小时内相隔至少 5 分钟两次完成出口核对，并通过 Google 或维基百科的 HTTPS 请求。最近一次通过还须在 5 秒内完成 Clash Party 默认的 Google 204 测速。出口改变或客户端测速失败时撤下节点，其他连接连续两次失败时暂停发布。一个节点通过复验即可开组。
 
 分流顺序为内网 IP 直连、GEOIP CN 直连、其余使用所选策略组。
 
@@ -42,15 +42,15 @@ uv run --frozen python scripts/aggregate.py
 ```bash
 uv run --frozen python scripts/aggregate.py \
   --preview --output-dir .local-test/preview \
-  --probe-state .local-test/preview/exit-probes-v2.json \
+  --probe-state .local-test/preview/exit-probes-cn.json \
   --mihomo /path/to/mihomo
 ```
 
 增量复核默认优先为土耳其和印尼各安排最多 4 个新候选，包含目录中可供测试的 HTTP 和 SOCKS5 类型。可用 `--prioritize` 指定其他优先地区。
 
-在一小时后的另一个时段使用相同缓存复验。去掉 `--preview` 并指定其他输出目录，可以查看正式准入结果。`coverage.json` 中的 `profile_regions` 是生成配置的分组数，`qualified_regions` 是通过正式准入的地区数。实际可用性会随网络和时间变化。
+相隔至少 5 分钟后使用相同缓存复验。Linux Desktop 开启 TUN 时，可以用 `--probe-interface` 指定有 IPv4 默认路由的物理网卡，供隔离内核绑定出站，不要求切换系统代理。`coverage.json` 中的 `profile_regions` 是生成配置的分组数，`qualified_regions` 是通过正式准入的地区数。
 
-手动或定时运行 `aggregate-nodes` 都会执行限额复核。历次检查和订阅产物随 Git 提交保存，历史记录采用配置指纹、出口地区和网段指纹。首次通过正式准入后，工作流用验证版替换原线上订阅。
+手动或定时运行 `aggregate-nodes` 时，只有校准为中国大陆出口的 runner 才能提交新探测记录。其他 runner 用尚未过期的大陆记录重新生成订阅。可通过仓库变量 `MAINLAND_RUNNER_LABEL` 指定受信任的大陆 runner，通过 `MAINLAND_PROBE_INTERFACE` 指定用于验证的物理网卡。历次检查和订阅产物随 Git 保存，校准使用的公网地址不会进入记录。
 
 ## 上游源
 

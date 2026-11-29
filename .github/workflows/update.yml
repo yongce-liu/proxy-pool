@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   update:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.MAINLAND_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
@@ -39,10 +39,24 @@ jobs:
           chmod +x mihomo
 
       - name: Filter and verify exit nodes
+        env:
+          MAINLAND_PROBE_INTERFACE: ${{ vars.MAINLAND_PROBE_INTERFACE }}
         run: |
-          uv run --frozen python scripts/aggregate.py \
-            --mihomo "$RUNNER_TEMP/mihomo" \
-            --probe-state .github/exit-probes.json
+          args=(--probe-state .github/exit-probes.json)
+          probe=(--mihomo "$RUNNER_TEMP/mihomo")
+          if [[ -n "$MAINLAND_PROBE_INTERFACE" ]]; then
+            probe+=(--probe-interface "$MAINLAND_PROBE_INTERFACE")
+          fi
+          if uv run --frozen python scripts/aggregate.py "${args[@]}" "${probe[@]}"; then
+            exit 0
+          else
+            status=$?
+          fi
+          if [[ "$status" -ne 78 ]]; then
+            exit "$status"
+          fi
+          echo '::notice::Mainland origin was not established. Refreshing only from existing mainland observations.'
+          uv run --frozen python scripts/aggregate.py "${args[@]}"
 
       - name: Validate subscription
         run: |

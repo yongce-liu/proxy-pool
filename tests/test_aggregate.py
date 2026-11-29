@@ -21,16 +21,16 @@ from aggregate import (
     upstream_exit_cc,
     vpn_gate_candidates,
 )
-from quality import CONFIRM_AFTER, EVIDENCE_TTL, PASS, RETRY_AFTER, load_state, qualified_exit, record_check
-from verify_exits import check_proxy
+from quality import CONFIRM_AFTER, EVIDENCE_TTL, MAINLAND, PASS, RETRY_AFTER, load_state, qualified_exit, record_check
+from verify_exits import check_proxy, mainland_address, verify_mainland_origin
 
 
 NOW = 2 * EVIDENCE_TTL
 
 
-def check(age=0, country="US", network="8.8.8.0/24", status=PASS, latency=100):
+def check(age=0, country="US", network="8.8.8.0/24", status=PASS, latency=100, origin=MAINLAND):
     return {"at": NOW - age, "country": country, "network": network, "status": status,
-            "latency_ms": latency}
+            "latency_ms": latency, "origin": origin, "client_delay_ms": latency}
 
 
 def record(*checks):
@@ -169,6 +169,34 @@ class CountryPoolTest(unittest.TestCase):
         self.assertEqual(set(state), {current})
         record_check(state, current, "fixture", check())
         self.assertEqual(len(state[current]["checks"]), 2)
+
+    def test_foreign_or_unstamped_evidence_cannot_confirm_exit(self):
+        self.assertIsNone(qualified_exit(record(check(CONFIRM_AFTER, origin="US"), check()), NOW))
+        self.assertIsNone(qualified_exit(record(check(CONFIRM_AFTER, origin="JP"), check(origin="JP")), NOW,
+                                         preview=True))
+        with self.assertRaises(ValueError):
+            record_check({}, "d" * 24, "fixture", check(origin="US"))
+
+    def test_last_mainland_check_must_pass_the_client_delay(self):
+        latest = check()
+        del latest["client_delay_ms"]
+        self.assertIsNone(qualified_exit(record(check(CONFIRM_AFTER), latest), NOW))
+        self.assertIsNone(qualified_exit(record(
+            check(CONFIRM_AFTER + 5), check(5), check(status="client-delay-failed"),
+        ), NOW))
+
+    def test_origin_reports_agree_on_mainland_and_the_same_ipv4_address(self):
+        address = ip_address("8.8.8.8")
+        ipip = f"当前 IP：{address}  来自于：中国 上海 上海"
+        self.assertEqual(mainland_address(ipip), address)
+        self.assertIsNone(mainland_address(ipip.replace("上海 上海", "香港")))
+        self.assertIsNone(mainland_address(ipip.replace("中国", "日本")))
+        with patch("verify_exits.public_addresses", return_value=[str(address)]):
+            for location, trace_address in (("JP", address), ("CN", ip_address("1.1.1.1")), (MAINLAND, address)):
+                trace = f"ip={trace_address}\nloc={location}"
+                with patch("verify_exits.origin_request", side_effect=[ipip, trace]):
+                    origin, _ = verify_mainland_origin(None, None, time.monotonic() + 8)
+                self.assertEqual(origin, address if (location, trace_address) == (MAINLAND, address) else None)
 
     def test_openvpn_conversion_uses_inline_material_only(self):
         profile = "client\nremote 1.1.1.1 443\nproto tcp-client\nca /tmp/external.pem\n"

@@ -26,10 +26,10 @@ from statistics import median
 import yaml
 
 from quality import (
-    CONFIRM_AFTER, PASS, RETRY_AFTER,
+    CONFIRM_AFTER, MAINLAND, PASS, RETRY_AFTER,
     load_state, qualified_exit, recent_passes, record_check,
 )
-from verify_exits import PROBE_LIMIT, probe_exits
+from verify_exits import CLIENT_DELAY_MS, CLIENT_DELAY_URL, ORIGIN_UNAVAILABLE, PROBE_LIMIT, probe_exits
 
 sys.stdout.reconfigure(encoding="utf-8")
 BJT = timezone(timedelta(hours=8))
@@ -556,6 +556,7 @@ ONLYACTIONS_INDEX = "https://api.github.com/repos/onlyactions/proxy-scanner/cont
 VPN_GATE_URL = "https://www.vpngate.net/api/iphone/"
 PROXYSCRAPE_API = "https://api.proxyscrape.com/v4/free-proxy-list/get"
 PROXYSCRAPE = "ProxyScrape"
+MAINLAND_FEED = -1
 UPSTREAM_EXIT = 0
 UPSTREAM_LABEL = 1
 CANDIDATE_ONLY = 2
@@ -565,7 +566,6 @@ SUPPLEMENT_REGION_LIMIT = 8
 SUPPLEMENT_NODE_LIMIT = 12
 PRIORITY_REGIONS = ("TR", "ID")
 PREFERRED_GROUPS = ("HK", "TW", "JP", "SG", "KR", "US")
-HEALTH_URL = "https://www.cloudflare.com/robots.txt"
 
 
 @dataclass
@@ -599,7 +599,9 @@ def add_candidates(candidates, source, proxies, country_hint=None):
         if source in SOURCE_COUNTRY_FILTERS and country not in SOURCE_COUNTRY_FILTERS[source]:
             continue
         evidence = UPSTREAM_LABEL
-        if (source == "onlyactions" and country_hint) or explicit_exit:
+        if source == "learnLi":
+            evidence = MAINLAND_FEED
+        elif (source == "onlyactions" and country_hint) or explicit_exit:
             evidence = UPSTREAM_EXIT
         elif country_hint or not country or source in SOURCE_COUNTRY_FILTERS:
             evidence = CANDIDATE_ONLY
@@ -851,7 +853,10 @@ def verify_candidates(candidates, args, state, now):
     start = time.monotonic()
     results, reason, context = probe_exits(args.mihomo, [
         {**candidate.proxy, "name": candidate.key} for candidate in chosen
-    ])
+    ], args.probe_interface)
+    if context.get("baseline_country") != MAINLAND:
+        print(reason or "验证出口未确认为中国大陆")
+        raise SystemExit(ORIGIN_UNAVAILABLE)
     outcomes = Counter()
     sources = defaultdict(Counter)
     corrected = []
@@ -868,9 +873,10 @@ def verify_candidates(candidates, args, state, now):
             corrected.append({"hint": candidate.country, "exit": country, "source": candidate.source})
         if candidate.source == PROXYSCRAPE and country not in (None, candidate.country):
             status = "wrong-country"
-        check = {"status": status, "country": country, "at": checked_at}
+        check = {"status": status, "country": country, "at": checked_at, "origin": MAINLAND}
         if status == PASS:
-            check.update({"network": observation.network, "latency_ms": observation.latency_ms})
+            check.update({"network": observation.network, "latency_ms": observation.latency_ms,
+                          "client_delay_ms": observation.client_delay_ms})
         record_check(state, candidate.key, candidate.source, check, candidate.country)
         outcomes[status] += 1
         sources[candidate.source][status] += 1
@@ -943,7 +949,8 @@ def parse_args():
     parser.add_argument("--mihomo", type=Path, help="Enable optional exit checks with this executable")
     parser.add_argument("--probe-limit", type=int, choices=range(1, PROBE_LIMIT + 1), default=PROBE_LIMIT,
                         metavar=f"1..{PROBE_LIMIT}")
-    parser.add_argument("--probe-state", type=Path, default=Path(".cache/exit-probes-v2.json"))
+    parser.add_argument("--probe-state", type=Path, default=Path(".cache/exit-probes-cn.json"))
+    parser.add_argument("--probe-interface", help="Use this Linux interface for mainland validation")
     parser.add_argument("--preview", action="store_true",
                         help="Make a local profile from a single completed two-target check")
     parser.add_argument("--prioritize", nargs="+", choices=sorted(COUNTRY_CODES), default=PRIORITY_REGIONS,
@@ -951,6 +958,8 @@ def parse_args():
     args = parser.parse_args()
     if args.preview and (args.output_dir.resolve() == Path.cwd() or (args.output_dir / "README.md").exists()):
         parser.error("--preview requires a separate --output-dir")
+    if args.probe_interface and not args.mihomo:
+        parser.error("--probe-interface requires --mihomo")
     if args.mihomo:
         args.mihomo = args.mihomo.resolve()
         if not args.mihomo.is_file() or not os.access(args.mihomo, os.X_OK):
@@ -966,7 +975,7 @@ def main():
     candidates = load_candidates()
     state = load_state(args.probe_state, now, COUNTRY_CODES)
     retain_verified_candidates(candidates, state, now, args.output_dir / "clash.yaml")
-    report = {"mode": "preview" if args.preview else "release"}
+    report = {"mode": "preview" if args.preview else "release", "required_origin": MAINLAND}
     if args.mihomo:
         report["supplement_regions"] = supplement_sparse_regions(candidates, args.prioritize, state, now)
         report["probe"] = verify_candidates(candidates, args, state, int(time.time()))
@@ -1000,10 +1009,10 @@ def main():
         country_groups.append({
             "name": country_name,
             "type": "fallback",
-            "url": HEALTH_URL,
+            "url": CLIENT_DELAY_URL,
             "interval": 300,
-            "timeout": 7000,
-            "expected-status": "200",
+            "timeout": CLIENT_DELAY_MS,
+            "expected-status": "204",
             "lazy": True,
             "proxies": names,
         })
@@ -1054,6 +1063,7 @@ def main():
                  header + yaml.dump(clash, Dumper=QuotedStringDumper, allow_unicode=True, sort_keys=False))
     write_output(args.output_dir / "v2ray.txt", b64e("\n".join(links)))
 
+    last_probe = max((record["checks"][-1]["at"] for record in state.values()), default=None)
     report.update({
         "profile_nodes": len(proxies),
         "profile_regions": len(regions),
@@ -1061,6 +1071,8 @@ def main():
         "qualified_regions": len(qualified),
         "qualified_nodes": sum(map(len, qualified.values())),
         "verified_regions": len(scoped_passes),
+        "last_mainland_probe": (datetime.fromtimestamp(last_probe, BJT).isoformat(timespec="seconds")
+                                if last_probe is not None else None),
         "as_of": datetime.fromtimestamp(now, BJT).isoformat(timespec="seconds"),
         "elapsed_seconds": round(time.monotonic() - start, 2),
     })
