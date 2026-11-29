@@ -22,709 +22,91 @@ dns:
   - time.*.com
   - '*.stun.*.*'
 proxies:
-- name: 🇭🇰 香港 01
+- name: 🇪🇪 爱沙尼亚 01
   type: vless
-  server: 116.213.43.43
-  port: 11106
-  uuid: 2e7bd251-52be-4ffa-b79e-108e1fe07185
-  udp: true
-  flow: xtls-rprx-vision
-  tls: true
-  skip-cert-verify: true
-  servername: www.apple.com
-  client-fingerprint: chrome
-  reality-opts:
-    public-key: -13uTSuqk44pCU0x6yvldaskzyRIlO2ihmDvM0FsBns
-    short-id: da12e31124830d42
-- name: 🇹🇼 台湾 01
-  type: hysteria2
-  server: 103.115.109.49
-  port: 443
-  password: H7mP2xY9kJ4nQ8wR5tF6vB3z
-  skip-cert-verify: true
-  sni: https://t.me/oneclickvpnkeys
-- name: 🇯🇵 日本 01
-  type: ss
-  server: 149.22.87.241
-  port: 443
-  cipher: aes-128-gcm
-  password: shadowsocks
-  udp: true
-- name: 🇯🇵 日本 02
-  type: ss
-  server: 149.22.87.204
-  port: 443
-  cipher: aes-128-gcm
-  password: shadowsocks
-  udp: true
-- name: 🇸🇬 新加坡 01
-  type: vless
-  server: 188.42.89.7
+  server: 196.198.111.173
   port: 8443
-  uuid: 7967bf59-57e3-4cde-9898-527b0fe60022
-  udp: true
-  tls: true
-  servername: speed.dulacloud.store
-  client-fingerprint: chrome
-  network: ws
-  ws-opts:
-    path: /dula?Telegram-WangCai2
-    headers:
-      Host: speed.dulacloud.store
-- name: 🇸🇬 新加坡 02
-  type: vmess
-  server: 149.88.23.202
-  port: 18000
-  uuid: f8c8dc3d-0d37-46b0-8b34-a7232882fcfe
-  alterId: 0
-  cipher: auto
-  udp: true
-- name: 🇸🇬 新加坡 03
-  type: vless
-  server: 170.114.46.6
-  port: 8080
-  uuid: 990bf436-f1b9-4e7f-857d-14378acc4ae5
-  udp: true
-  network: ws
-  ws-opts:
-    path: /
-    headers:
-      Host: free.nadun.store
-- name: 🇰🇷 韩国 01
-  type: vmess
-  server: 140.238.2.250
-  port: 443
-  uuid: 41a7089a-040b-4538-8b8d-010902405bde
-  alterId: 0
-  cipher: auto
-  udp: true
-- name: 🇺🇸 美国 01
-  type: ss
-  server: 156.146.38.169
-  port: 443
-  cipher: aes-128-gcm
-  password: shadowsocks
-  udp: true
-- name: 🇺🇸 美国 02
-  type: vless
-  server: 159.89.87.21
-  port: 28190
-  uuid: 14c80e0e-f7ce-4991-94fc-99a1db4a9b1e
-  udp: true
-  tls: true
-  servername: aws.amazon.com
-  reality-opts:
-    public-key: ZJRnFU-1s1JOnO8E9uZ7b00l1fPEh63fGRbdBANFRno
-    short-id: ''
-  client-fingerprint: chrome
-  flow: xtls-rprx-vision
-  network: raw
-- name: 🇺🇸 美国 03
-  type: vmess
-  server: 38.64.138.135
-  port: 1270
-  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
-  alterId: 0
-  cipher: auto
-  udp: true
-  tls: true
-  skip-cert-verify: true
-  servername: xmfhlpy.com
-- name: 🇦🇪 阿联酋 01
-  type: vless
-  server: 95.174.68.188
-  port: 14430
-  uuid: 965ffbbe-c6b6-4d5f-8dea-6d8abc55d9c0
-  udp: true
-  network: ws
-  ws-opts:
-    path: /vless
-    headers:
-      Host: 95.174.68.188
-- name: 🇦🇹 奥地利 01
-  type: vmess
-  server: 154.47.19.225
-  port: 1270
-  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
-  alterId: 0
-  cipher: auto
-  udp: true
-  tls: true
-  skip-cert-verify: true
-  servername: xmfhlpy.com
-- name: 🇦🇹 奥地利 02
-  type: ss
-  server: 82.110.60.9
-  port: 19999
-  cipher: aes-256-gcm
-  password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
-  udp: true
-- name: 🇧🇷 巴西 01
-  type: vmess
-  server: 103.88.232.55
-  port: 1270
-  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
-  alterId: 0
-  cipher: auto
-  udp: true
-  tls: true
-  skip-cert-verify: true
-  servername: xmfhlpy.com
-- name: 🇧🇾 白俄罗斯 01
-  type: vless
-  server: 178.172.227.124
-  port: 10443
-  uuid: 1af36694-b548-4b18-89a0-bc076eab4ed7
-  udp: true
-- name: 🇨🇦 加拿大 01
-  type: ss
-  server: 149.22.95.183
-  port: 443
-  cipher: aes-128-gcm
-  password: shadowsocks
-  udp: true
-- name: 🇨🇦 加拿大 02
-  type: ss
-  server: 184.107.106.77
-  port: 8388
-  cipher: aes-256-gcm
-  password: itzvpn@321
-  udp: true
-- name: 🇨🇦 加拿大 03
-  type: vless
-  server: 37.221.76.117
-  port: 2093
-  uuid: 8b7a8f61-74c0-491f-bbba-ea153edb1a4b
-  udp: true
-  tls: true
-  servername: www.apple.com
-  reality-opts:
-    public-key: C_GA8wVjeLmyqLK6em5OHn4WPlsbndA-RyvyNU1aGFM
-    short-id: 8a9725533854a7e8
-  client-fingerprint: chrome
-  flow: xtls-rprx-vision
-  network: tcp
-- name: 🇨🇭 瑞士 01
-  type: ss
-  server: 23.166.88.189
-  port: 19999
-  cipher: aes-256-gcm
-  password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
-  udp: true
-- name: 🇨🇭 瑞士 02
-  type: vmess
-  server: 186.190.215.4
-  port: 1270
-  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
-  alterId: 0
-  cipher: auto
-  udp: true
-  tls: true
-  skip-cert-verify: true
-  servername: xmfhlpy.com
-- name: 🇨🇳 中国 01
-  type: vmess
-  server: 120.48.133.162
-  port: 10086
-  uuid: c89f8a9e-a2c4-480e-b9af-debc1998b725
-  alterId: 0
-  cipher: auto
-  udp: true
-  network: ws
-  ws-opts:
-    path: /
-- name: 🇪🇸 西班牙 01
-  type: vless
-  network: tcp
-  server: 85.90.217.42
-  port: 443
-  uuid: 03fcc618-b93d-6796-6aed-8a38c975d581
-  servername: 85.90.217.42
-  skip-cert-verify: true
-  tls: true
-  udp: true
-- name: 🇪🇸 西班牙 02
-  type: ss
-  server: 108.181.121.178
-  port: 443
-  cipher: chacha20-ietf-poly1305
-  password: WSyL4XTwNsdv
-  udp: true
-- name: 🇪🇸 西班牙 03
-  type: ss
-  server: 108.181.121.170
-  port: 443
-  cipher: chacha20-ietf-poly1305
-  password: qItG8SueYQcP
-  udp: true
-- name: 🇫🇮 芬兰 01
-  type: vless
-  server: 45.15.161.5
-  port: 443
-  uuid: 018cc321-b683-400c-84df-9f94fc14e44f
+  uuid: f121ffc8-f6dc-4728-a871-a05e3f9cf8c5
   udp: true
   flow: xtls-rprx-vision
   tls: true
   skip-cert-verify: true
-  servername: c3f5cb9e.fi23.h1clayd.shop
-  client-fingerprint: firefox
-  reality-opts:
-    public-key: IPe3TKJ84tWTMFnJH2ZtO93O_F548wzGKcs2Q00aCn4
-    short-id: aaf5efcafe9a1b1e
-- name: 🇫🇷 法国 01
-  type: vmess
-  server: 79.137.99.183
-  port: 1270
-  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
-  alterId: 0
-  cipher: auto
-  udp: true
-  network: tcp
-  tls: true
-  servername: xmfhlpy.com
-- name: 🇫🇷 法国 02
-  type: ss
-  server: 167.17.64.27
-  port: 19999
-  cipher: aes-256-gcm
+  servername: usr-6b09ce88-api-v3.alcors.net
+  client-fingerprint: chrome
+- cipher: aes-256-gcm
+  name: 🇮🇹 意大利 01
   password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
-  udp: true
-- name: 🇫🇷 法国 03
-  type: ss
-  server: 38.109.228.110
   port: 19999
-  cipher: aes-256-gcm
-  password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
-  udp: true
-- name: 🇬🇧 英国 01
+  server: 202.50.253.27
   type: ss
-  server: 198.244.202.215
+  udp: true
+- cipher: aes-256-gcm
+  name: 🇮🇹 意大利 02
+  password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
   port: 19999
-  cipher: aes-256-gcm
-  password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
-  udp: true
-- name: 🇬🇧 英国 02
+  server: 202.50.253.72
   type: ss
-  server: 142.202.51.22
+  udp: true
+- cipher: aes-256-gcm
+  name: 🇮🇹 意大利 03
+  password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
   port: 19999
-  cipher: aes-256-gcm
-  password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
-  udp: true
-- name: 🇮🇳 印度 01
-  type: vless
-  server: 13.140.56.100
-  port: 14430
-  uuid: 68512eac-cd53-4de3-8d1e-08f6e04af1a9
-  udp: true
-  network: ws
-  ws-opts:
-    path: /vless
-- name: 🇮🇹 意大利 01
-  type: ss
   server: 202.50.253.36
-  port: 19999
-  cipher: aes-256-gcm
-  password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
-  udp: true
-- name: 🇮🇹 意大利 02
   type: ss
-  server: 57.131.27.21
-  port: 8388
-  cipher: aes-256-gcm
-  password: itzvpn@321
   udp: true
-- name: 🇰🇿 哈萨克斯坦 01
-  type: vless
-  server: 109.248.170.119
-  port: 13447
-  uuid: b573cefb-7bc7-4a42-b407-b8b534e66773
+- type: vless
+  server: 153.56.231.73
+  port: 443
+  uuid: cda0862a-0f87-4be9-8ed8-1d0c9e382839
   udp: true
-  tls: true
   skip-cert-verify: true
-  servername: yahoo.com
-  client-fingerprint: chrome
-  reality-opts:
-    public-key: _0wM2ep44eAcrgf5PflKaBivknCWT6kMvQBQUoScCkE
-    short-id: '83'
-- name: 🇳🇱 荷兰 01
-  type: ss
-  server: 108.181.124.226
-  port: 443
-  cipher: chacha20-ietf-poly1305
-  password: 6daLqV3AjUb3
-  udp: true
-- name: 🇳🇱 荷兰 02
-  type: vless
-  server: 78.17.215.141
-  port: 443
-  uuid: a346c521-7a7f-452b-9356-a4893feb5982
-  udp: true
-  flow: xtls-rprx-vision
   tls: true
-  skip-cert-verify: true
-  servername: de15-r.bankai.party
-  client-fingerprint: chrome
+  servername: 717252g.nl8.h1clayd.click
   reality-opts:
-    public-key: FWitre1jinQR7qz5HQ0q2Q4Gg9xA9B0SyizCziN7Ch0
-    short-id: 457fab2ac885dbe0
-- name: 🇳🇱 荷兰 03
-  type: vless
-  server: 93.123.101.198
-  port: 443
-  uuid: a346c521-7a7f-452b-9356-a4893feb5982
-  udp: true
-  flow: xtls-rprx-vision
-  tls: true
-  skip-cert-verify: true
-  servername: de14-r.bankai.party
-  client-fingerprint: qq
-  reality-opts:
-    public-key: FWitre1jinQR7qz5HQ0q2Q4Gg9xA9B0SyizCziN7Ch0
-- name: 🇷🇺 俄罗斯 01
-  type: ss
-  server: 194.87.69.12
-  port: 18443
-  cipher: aes-256-gcm
-  password: 5mKjXAGrliIAlYwWDeFzkCEMIgQdFQLe
-  udp: true
-- name: 🇷🇺 俄罗斯 02
-  type: ss
-  server: 185.22.152.168
-  port: 18443
-  cipher: aes-256-gcm
-  password: NTiHBg64fsY8u8DbGrtypD9gPGSL386p
-  udp: true
-- name: 🇸🇪 瑞典 01
-  type: ss
-  server: 138.199.55.243
-  port: 19999
-  cipher: aes-256-gcm
-  password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
-  udp: true
-- name: 🇹🇭 泰国 01
-  type: vless
-  server: 108.138.26.63
-  port: 80
-  uuid: 05f53797-bd04-4006-8a78-41c071e67837
-  udp: true
-  network: ws
-  ws-opts:
-    path: /tikvpn2/
-    headers:
-      Host: d27g7kjkk3cw22.cloudfront.net
-- name: 🇹🇭 泰国 02
-  type: vmess
-  server: 119.46.51.45
-  port: 37515
-  uuid: 9b76bc31-17a5-4454-934a-8d5fb602cd70
-  alterId: 0
-  cipher: auto
-  udp: true
-- name: 🇻🇳 越南 01
-  type: vless
-  server: 150.95.109.109
-  port: 2086
-  uuid: b83faafc-cbb7-4655-99d4-2c4c39a49d1b
-  udp: true
-- name: 🇿🇦 南非 01
-  type: ss
-  server: 102.133.165.160
-  port: 16233
-  cipher: chacha20-ietf-poly1305
-  password: Xsy8Ox4yOV3xLlpxtjzs3X
-  udp: true
-- name: 🇿🇦 南非 02
-  type: ss
-  server: 102.37.156.224
-  port: 443
-  cipher: chacha20-ietf-poly1305
-  password: aduB9HGxQHjA2SBMRjkHX6
-  udp: true
+    public-key: PD8Jdlg3xB9QY--jwQjp8PFPzCS8-Oryw6-HWBcHMFU
+    short-id: d3bd772514c87d28
+  network: grpc
+  grpc-opts:
+    grpc-service-name: 204adda7e3da
+  client-fingerprint: firefox
+  name: 🇳🇱 荷兰 01
 proxy-groups:
 - name: 🚀 节点选择
   type: select
   proxies:
-  - 🇭🇰 香港
-  - 🇹🇼 台湾
-  - 🇯🇵 日本
-  - 🇸🇬 新加坡
-  - 🇰🇷 韩国
-  - 🇺🇸 美国
-  - 🇦🇪 阿联酋
-  - 🇦🇹 奥地利
-  - 🇧🇷 巴西
-  - 🇧🇾 白俄罗斯
-  - 🇨🇦 加拿大
-  - 🇨🇭 瑞士
-  - 🇨🇳 中国
-  - 🇪🇸 西班牙
-  - 🇫🇮 芬兰
-  - 🇫🇷 法国
-  - 🇬🇧 英国
-  - 🇮🇳 印度
+  - 🇪🇪 爱沙尼亚
   - 🇮🇹 意大利
-  - 🇰🇿 哈萨克斯坦
   - 🇳🇱 荷兰
-  - 🇷🇺 俄罗斯
-  - 🇸🇪 瑞典
-  - 🇹🇭 泰国
-  - 🇻🇳 越南
-  - 🇿🇦 南非
   - DIRECT
-- name: 🇭🇰 香港
+- name: 🇪🇪 爱沙尼亚
   type: fallback
-  url: https://www.cloudflare.com/robots.txt
+  url: https://www.gstatic.com/generate_204
   interval: 300
-  timeout: 7000
-  expected-status: '200'
+  timeout: 5000
+  expected-status: '204'
   lazy: true
   proxies:
-  - 🇭🇰 香港 01
-- name: 🇹🇼 台湾
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇹🇼 台湾 01
-- name: 🇯🇵 日本
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇯🇵 日本 01
-  - 🇯🇵 日本 02
-- name: 🇸🇬 新加坡
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇸🇬 新加坡 01
-  - 🇸🇬 新加坡 02
-  - 🇸🇬 新加坡 03
-- name: 🇰🇷 韩国
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇰🇷 韩国 01
-- name: 🇺🇸 美国
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇺🇸 美国 01
-  - 🇺🇸 美国 02
-  - 🇺🇸 美国 03
-- name: 🇦🇪 阿联酋
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇦🇪 阿联酋 01
-- name: 🇦🇹 奥地利
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇦🇹 奥地利 01
-  - 🇦🇹 奥地利 02
-- name: 🇧🇷 巴西
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇧🇷 巴西 01
-- name: 🇧🇾 白俄罗斯
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇧🇾 白俄罗斯 01
-- name: 🇨🇦 加拿大
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇨🇦 加拿大 01
-  - 🇨🇦 加拿大 02
-  - 🇨🇦 加拿大 03
-- name: 🇨🇭 瑞士
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇨🇭 瑞士 01
-  - 🇨🇭 瑞士 02
-- name: 🇨🇳 中国
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇨🇳 中国 01
-- name: 🇪🇸 西班牙
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇪🇸 西班牙 01
-  - 🇪🇸 西班牙 02
-  - 🇪🇸 西班牙 03
-- name: 🇫🇮 芬兰
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇫🇮 芬兰 01
-- name: 🇫🇷 法国
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇫🇷 法国 01
-  - 🇫🇷 法国 02
-  - 🇫🇷 法国 03
-- name: 🇬🇧 英国
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇬🇧 英国 01
-  - 🇬🇧 英国 02
-- name: 🇮🇳 印度
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇮🇳 印度 01
+  - 🇪🇪 爱沙尼亚 01
 - name: 🇮🇹 意大利
   type: fallback
-  url: https://www.cloudflare.com/robots.txt
+  url: https://www.gstatic.com/generate_204
   interval: 300
-  timeout: 7000
-  expected-status: '200'
+  timeout: 5000
+  expected-status: '204'
   lazy: true
   proxies:
   - 🇮🇹 意大利 01
   - 🇮🇹 意大利 02
-- name: 🇰🇿 哈萨克斯坦
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇰🇿 哈萨克斯坦 01
+  - 🇮🇹 意大利 03
 - name: 🇳🇱 荷兰
   type: fallback
-  url: https://www.cloudflare.com/robots.txt
+  url: https://www.gstatic.com/generate_204
   interval: 300
-  timeout: 7000
-  expected-status: '200'
+  timeout: 5000
+  expected-status: '204'
   lazy: true
   proxies:
   - 🇳🇱 荷兰 01
-  - 🇳🇱 荷兰 02
-  - 🇳🇱 荷兰 03
-- name: 🇷🇺 俄罗斯
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇷🇺 俄罗斯 01
-  - 🇷🇺 俄罗斯 02
-- name: 🇸🇪 瑞典
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇸🇪 瑞典 01
-- name: 🇹🇭 泰国
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇹🇭 泰国 01
-  - 🇹🇭 泰国 02
-- name: 🇻🇳 越南
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇻🇳 越南 01
-- name: 🇿🇦 南非
-  type: fallback
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  timeout: 7000
-  expected-status: '200'
-  lazy: true
-  proxies:
-  - 🇿🇦 南非 01
-  - 🇿🇦 南非 02
 rules:
 - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
 - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
