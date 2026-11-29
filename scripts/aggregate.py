@@ -1,24 +1,40 @@
 # -*- coding: utf-8 -*-
-"""proxy-pool 聚合器：抓取上游订阅 -> 解析去重 -> 输出 clash.yaml / v2ray.txt"""
+"""Collect public subscription nodes and build country groups for Clash."""
+import argparse
 import base64
+import binascii
+import csv
+import hashlib
 import ipaddress
 import json
+import math
 import os
 import re
-import socket
 import sys
-import tempfile
 import time
 import urllib.parse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from collections import Counter, defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from functools import cached_property
+from http.client import HTTPException
+from pathlib import Path
+from statistics import median
 
 import yaml
+
+from quality import (
+    CONFIRM_AFTER, PASS, RETRY_AFTER,
+    load_state, qualified_exit, recent_passes, record_check,
+)
+from verify_exits import PROBE_LIMIT, probe_exits
 
 sys.stdout.reconfigure(encoding="utf-8")
 BJT = timezone(timedelta(hours=8))
 UA = {"User-Agent": "Mozilla/5.0 (proxy-pool aggregator)"}
+MAX_FEED_BYTES = 12 * 1024 * 1024
 
 
 class QuotedStringDumper(yaml.SafeDumper):
@@ -34,16 +50,17 @@ QuotedStringDumper.add_representer(str, _represent_string)
 
 # ---------- 抓取 ----------
 
-def fetch(url, tries=3):
-    for i in range(tries):
-        try:
-            req = urllib.request.Request(url, headers=UA)
-            with urllib.request.urlopen(req, timeout=30) as r:
-                return r.read().decode("utf-8", errors="replace")
-        except Exception as e:
-            print(f"  抓取失败({i+1}/{tries}) {url}: {e}")
-            time.sleep(3)
-    return None
+def fetch(url):
+    try:
+        req = urllib.request.Request(url, headers=UA)
+        with urllib.request.urlopen(req, timeout=12) as response:
+            data = response.read(MAX_FEED_BYTES + 1)
+        if len(data) > MAX_FEED_BYTES:
+            raise ValueError("feed exceeds size limit")
+        return data.decode("utf-8", errors="replace")
+    except (OSError, ValueError, HTTPException) as error:
+        print(f"  抓取失败 {url}: {error}")
+        return ""
 
 # ---------- clash 配置解析 ----------
 
@@ -235,6 +252,10 @@ def b64e(s, urlsafe=False, strip_pad=False):
 def q(s):
     return urllib.parse.quote(str(s), safe="")
 
+def uri_host(p):
+    host = p["server"]
+    return f"[{host}]" if ":" in host else host
+
 def link_ss(p):
     ui = b64e(f"{p['cipher']}:{p['password']}", urlsafe=True, strip_pad=True)
     extra = ""
@@ -244,7 +265,7 @@ def link_ss(p):
         if opts.get("host"):
             pl += f";obfs-host={opts['host']}"
         extra = "/?plugin=" + q(pl)
-    return f"ss://{ui}@{p['server']}:{p['port']}{extra}#{q(p['name'])}"
+    return f"ss://{ui}@{uri_host(p)}:{p['port']}{extra}#{q(p['name'])}"
 
 def link_ssr(p):
     pwd = b64e(p["password"], urlsafe=True, strip_pad=True)
@@ -291,7 +312,7 @@ def link_vless(p):
         if host:
             params["host"] = host
     qs = "&".join(f"{k}={q(v)}" for k, v in params.items())
-    return f"vless://{p['uuid']}@{p['server']}:{p['port']}?{qs}#{q(p['name'])}"
+    return f"vless://{p['uuid']}@{uri_host(p)}:{p['port']}?{qs}#{q(p['name'])}"
 
 def link_trojan(p):
     params = {"allowInsecure": "1"}
@@ -305,13 +326,13 @@ def link_trojan(p):
         if host:
             params["host"] = host
     qs = "&".join(f"{k}={q(v)}" for k, v in params.items())
-    return f"trojan://{q(p['password'])}@{p['server']}:{p['port']}?{qs}#{q(p['name'])}"
+    return f"trojan://{q(p['password'])}@{uri_host(p)}:{p['port']}?{qs}#{q(p['name'])}"
 
 def link_hy2(p):
     qs = "insecure=1"
     if p.get("sni"):
         qs += f"&sni={q(p['sni'])}"
-    return f"hysteria2://{q(p['password'])}@{p['server']}:{p['port']}?{qs}#{q(p['name'])}"
+    return f"hysteria2://{q(p['password'])}@{uri_host(p)}:{p['port']}?{qs}#{q(p['name'])}"
 
 LINKERS = {"ss": link_ss, "ssr": link_ssr, "vmess": link_vmess,
            "vless": link_vless, "trojan": link_trojan, "hysteria2": link_hy2}
@@ -323,7 +344,11 @@ REQUIRED = {"ss": ["server", "port", "cipher", "password"],
             "vmess": ["server", "port", "uuid"], "vless": ["server", "port", "uuid"],
             "trojan": ["server", "port", "password"], "hysteria2": ["server", "port", "password"],
             "hysteria": ["server", "port"], "tuic": ["server", "port", "uuid", "password"],
-            "socks5": ["server", "port"], "http": ["server", "port"]}
+            "socks5": ["server", "port"], "http": ["server", "port"],
+            "anytls": ["server", "port", "password"],
+            "snell": ["server", "port", "psk"],
+            "wireguard": ["server", "port", "public-key", "private-key"],
+            "openvpn": ["server", "port", "proto", "ca"]}
 
 SS_CIPHERS = {
     "none", "rc4-md5",
@@ -338,8 +363,24 @@ SS_CIPHERS = {
 
 def valid(p):
     t = str(p.get("type", "")).lower()
-    if not all(p.get(k) not in (None, "") for k in REQUIRED.get(t, ["server", "port"])):
+    if t not in REQUIRED or not all(p.get(k) not in (None, "") for k in REQUIRED[t]):
         return False
+    if {"dialer-proxy", "interface-name", "routing-mark"} & p.keys():
+        return False
+    host = str(p["server"]).strip().lower().strip("[]").rstrip(".")
+    if "%" in host:
+        return False
+    try:
+        address = ipaddress.ip_address(host)
+        if not address.is_global or address.is_multicast:
+            return False
+    except ValueError:
+        if not re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z0-9-]*[a-z][a-z0-9-]*", host):
+            return False
+        if host.endswith((".localhost", ".local", ".lan", ".internal", ".home.arpa")):
+            return False
+    p["server"] = host
+    p["type"] = t
     try:
         port = int(p.get("port"))
         if not (1 <= port <= 65535):
@@ -405,192 +446,72 @@ CN_TO_CC.update({"美國": "US", "台灣": "TW", "韓國": "KR", "俄羅斯": "R
                  "馬來西亞": "MY", "菲律賓": "PH", "印度尼西亚": "ID", "烏克蘭": "UA",
                  "希臘": "GR", "波蘭": "PL", "芬蘭": "FI", "羅馬尼亞": "RO", "阿聯酋": "AE",
                  "新西蘭": "NZ", "澳門": "MO", "冰島": "IS", "盧森堡": "LU", "愛爾蘭": "IE",
-                 "比利时": "BE", "丹麥": "DK", "印度尼西亚": "ID", "哈薩克斯坦": "KZ"})
+                 "比利时": "BE", "丹麥": "DK", "哈薩克斯坦": "KZ"})
 _CN_KEYS = sorted(CN_TO_CC.keys(), key=len, reverse=True)
 
+COUNTRY_CODES = set("""
+AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN
+BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ
+DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL
+GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM
+JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME
+MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP
+NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD
+SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO
+TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW
+""".split())
+
 FLAG_RE = re.compile(r"[\U0001F1E6-\U0001F1FF]{2}")
-PREFIX_RE = re.compile(r"^\[[^\]]*\]\s*")
-ISO_RE = re.compile(r"^([A-Z]{2})(?=[-_\s|])")
+PREFIX_RE = re.compile(r"^(?:\[[^\]]*\]\s*|#\d+\s*)+")
+ISO_RE = re.compile(r"^([A-Z]{2})(?=$|[-_\s|0-9])")
+ARROW_RE = re.compile(r"→|->|➜")
+EGRESS_LABEL_RE = re.compile(
+    rf"^(?:#\d+\s+)?{FLAG_RE.pattern} ([A-Z]{{2}})"
+    rf"(?:\s*→\s*{FLAG_RE.pattern} ([A-Z]{{2}}))?(?:\s*\||$)"
+)
+
 
 def flag_of(cc):
-    return chr(0x1F1E6 + ord(cc[0]) - 65) + chr(0x1F1E6 + ord(cc[1]) - 65)
+    return "".join(chr(0x1F1E6 + ord(char) - ord("A")) for char in cc)
+
 
 def cc_from_flag(flag):
-    return chr(ord(flag[0]) - 0x1F1E6 + 65) + chr(ord(flag[1]) - 0x1F1E6 + 65)
+    return "".join(chr(ord(char) - 0x1F1E6 + ord("A")) for char in flag)
+
+
+def upstream_exit_cc(name):
+    match = EGRESS_LABEL_RE.match(name)
+    if match:
+        cc = match[2] or match[1]
+        if cc in COUNTRY_CODES:
+            return cc
+    return None
+
 
 def detect_cc(name):
-    """从节点名识别国别：国旗 emoji > 中文国名 > 前缀 ISO 代码"""
-    s = PREFIX_RE.sub("", name)
-    m = FLAG_RE.search(s)
-    if m:
-        return cc_from_flag(m.group(0))
-    for zh in _CN_KEYS:
-        if zh in s:
-            return CN_TO_CC[zh]
-    m = ISO_RE.match(s)
-    if m and m.group(1) in CC_NAME:
-        return m.group(1)
+    label = ARROW_RE.split(PREFIX_RE.sub("", name.split("|", 1)[0]).strip())[-1].strip()
+    flags = {cc_from_flag(flag) for flag in FLAG_RE.findall(label)}
+    if flags:
+        return next(iter(flags)) if len(flags) == 1 and flags <= COUNTRY_CODES else None
+
+    match = ISO_RE.match(label)
+    if match and match[1] in COUNTRY_CODES:
+        return match[1]
+    for chinese in _CN_KEYS:
+        if chinese in label:
+            return CN_TO_CC[chinese]
     return None
 
-# ---------- GeoIP 补识别 ----------
-
-GEOIP_URLS = [
-    "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb",
-    "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/country.mmdb",
-    "https://cdn.jsdelivr.net/gh/Loyalsoldier/geoip@release/GeoLite2-Country.mmdb",
-]
-
-def download_mmdb():
-    for u in GEOIP_URLS:
-        try:
-            req = urllib.request.Request(u, headers=UA)
-            with urllib.request.urlopen(req, timeout=60) as r:
-                data = r.read()
-            if len(data) > 1_000_000:
-                fd, path = tempfile.mkstemp(suffix=".mmdb")
-                with os.fdopen(fd, "wb") as f:
-                    f.write(data)
-                print(f"  GeoIP 库下载成功（{len(data)//1024//1024}MB）：{u}")
-                return path
-        except Exception as e:
-            print(f"  GeoIP 下载失败 {u}: {e}")
-    return None
-
-def _is_ip(host):
-    try:
-        ipaddress.ip_address(host)
-        return True
-    except ValueError:
-        return False
-
-def _resolve(host):
-    try:
-        return socket.gethostbyname(host)
-    except Exception:
-        return None
-
-def _is_global_ip(ip):
-    try:
-        return ipaddress.ip_address(ip).is_global
-    except ValueError:
-        return False
-
-def _lookup_ip(ip):
-    """Look up one IP with ip.sb, falling back to ipinfo.io."""
-    endpoints = [
-        (f"https://api.ip.sb/geoip/{urllib.parse.quote(ip)}", "country_code"),
-        (f"https://ipinfo.io/{urllib.parse.quote(ip)}/json", "country"),
-    ]
-    for url, key in endpoints:
-        try:
-            req = urllib.request.Request(url, headers={**UA, "Accept": "application/json"})
-            with urllib.request.urlopen(req, timeout=8) as response:
-                data = json.loads(response.read() or b"{}")
-            cc = str(data.get(key) or "").upper()
-            if re.fullmatch(r"[A-Z]{2}", cc):
-                return cc
-        except Exception:
-            continue
-    return None
-
-def enrich_cc(merged, country_of):
-    """Resolve unknown countries with MaxMind first, then ip.sb/ipinfo fallback."""
-    unknown = [p for p in merged if not country_of.get(p["name"])]
-    if not unknown:
-        return
-
-    hosts = {p["server"] for p in unknown}
-    ip_of = {h: h for h in hosts if _is_ip(h)}
-    todo = [h for h in hosts if h not in ip_of]
-    with ThreadPoolExecutor(max_workers=48) as ex:
-        futs = {ex.submit(_resolve, h): h for h in todo}
-        try:
-            for fut in as_completed(futs, timeout=90):
-                ip = fut.result()
-                if ip:
-                    ip_of[futs[fut]] = ip
-        except Exception:
-            pass
-
-    fixed_mmdb = 0
-    path = None
-    try:
-        import maxminddb
-    except ImportError:
-        maxminddb = None
-        print("  maxminddb 未安装，跳过本地 GeoIP")
-    if maxminddb:
-        path = download_mmdb()
-        if path:
-            try:
-                with maxminddb.open_database(path) as reader:
-                    for p in unknown:
-                        ip = ip_of.get(p["server"])
-                        if not ip:
-                            continue
-                        try:
-                            rec = reader.get(ip)
-                        except Exception:
-                            continue
-                        # mihomo metadb returns a lowercase string or a list.
-                        if isinstance(rec, str):
-                            cc = rec
-                        elif isinstance(rec, (list, tuple)) and rec:
-                            cc = str(rec[0])
-                        elif isinstance(rec, dict):
-                            cc = ((rec.get("country") or {}).get("iso_code")
-                                  or (rec.get("registered_country") or {}).get("iso_code"))
-                        else:
-                            cc = None
-                        cc = cc.upper() if cc else None
-                        if cc and re.fullmatch(r"[A-Z]{2}", cc):
-                            country_of[p["name"]] = cc
-                            fixed_mmdb += 1
-            finally:
-                try:
-                    os.unlink(path)
-                except OSError:
-                    pass
-    print(f"本地 GeoIP 补识别成功: {fixed_mmdb}/{len(unknown)}")
-
-    remaining = [p for p in unknown if not country_of.get(p["name"])]
-    unique_ips = sorted({
-        ip_of[p["server"]] for p in remaining
-        if p["server"] in ip_of and _is_global_ip(ip_of[p["server"]])
-    })
-    if not unique_ips:
-        return
-    cc_by_ip = {}
-    with ThreadPoolExecutor(max_workers=32) as ex:
-        futs = {ex.submit(_lookup_ip, ip): ip for ip in unique_ips}
-        try:
-            for fut in as_completed(futs, timeout=180):
-                ip = futs[fut]
-                cc = fut.result()
-                if cc:
-                    cc_by_ip[ip] = cc
-        except Exception:
-            pass
-    fixed_api = 0
-    for p in remaining:
-        cc = cc_by_ip.get(ip_of.get(p["server"]))
-        if cc:
-            country_of[p["name"]] = cc
-            fixed_api += 1
-    print(f"ip.sb/ipinfo 补识别成功: {fixed_api}/{len(remaining)}")
-
-
-# ---------- 主流程 ----------
 
 def source_urls():
     return [
         # Quality-first sources with their own real connectivity checks.
         ("onlyactions", "share",
-         ["https://cdn.jsdelivr.net/gh/onlyactions/proxy-scanner@main/subs/all.txt",
-          "https://raw.githubusercontent.com/onlyactions/proxy-scanner/main/subs/all.txt"]),
+         ["https://raw.githubusercontent.com/onlyactions/proxy-scanner/main/subs/all.txt",
+          "https://cdn.jsdelivr.net/gh/onlyactions/proxy-scanner@main/subs/all.txt"]),
         ("zueston", "clash",
-         ["https://cdn.jsdelivr.net/gh/zueston/proxy-hub@main/out/clash.yaml",
-          "https://raw.githubusercontent.com/zueston/proxy-hub/main/out/clash.yaml"]),
+         ["https://raw.githubusercontent.com/zueston/proxy-hub/main/out/clash.yaml",
+          "https://cdn.jsdelivr.net/gh/zueston/proxy-hub@main/out/clash.yaml"]),
         ("shifeiquan", "clash",
          ["https://cdn.jsdelivr.net/gh/shifeiquan520/shifeiquan3@main/output/clash.yaml",
           "https://raw.githubusercontent.com/shifeiquan520/shifeiquan3/main/output/clash.yaml"]),
@@ -605,6 +526,11 @@ def source_urls():
          ["https://radarhub.top/clash.yaml"]),
         ("735754647", "clash",
          ["https://735754647.github.io/Free-Nodes/clash.yaml"]),
+        ("learnLi", "clash",
+         ["https://github.com/learnLi/free-nodes/releases/latest/download/list.meta.cn.yml",
+          "https://raw.githubusercontent.com/learnLi/free-nodes/output/list.meta.cn.yml"]),
+        ("FastNodes", "share",
+         ["https://raw.githubusercontent.com/rtwo2/FastNodes/outputs/sub/verified.txt"]),
         # Turkey-only supplements from larger raw pools.
         ("Barabama", "clash",
          ["https://cdn.jsdelivr.net/gh/Barabama/FreeNodes@main/nodes/merged.yaml",
@@ -623,115 +549,477 @@ SOURCE_COUNTRY_FILTERS = {
     "anaer": {"TR"},
     "MhdiTaheri": {"TR"},
 }
-MIN_COUNTRY_NODES = 2
+FASTNODES_ROOT = "https://raw.githubusercontent.com/rtwo2/FastNodes/outputs/sub/countries"
+FASTNODES_INDEX = "https://api.github.com/repos/rtwo2/FastNodes/contents/sub/countries?ref=outputs"
+ONLYACTIONS_ROOT = "https://raw.githubusercontent.com/onlyactions/proxy-scanner/main/subs/by-country"
+ONLYACTIONS_INDEX = "https://api.github.com/repos/onlyactions/proxy-scanner/contents/subs/by-country"
+VPN_GATE_URL = "https://www.vpngate.net/api/iphone/"
+PROXYSCRAPE_API = "https://api.proxyscrape.com/v4/free-proxy-list/get"
+PROXYSCRAPE = "ProxyScrape"
+UPSTREAM_EXIT = 0
+UPSTREAM_LABEL = 1
+CANDIDATE_ONLY = 2
+MAX_REGION_NODES = 3
+PRIORITY_REGION_PROBES = 4
+SUPPLEMENT_REGION_LIMIT = 8
+SUPPLEMENT_NODE_LIMIT = 12
+PRIORITY_REGIONS = ("TR", "ID")
+PREFERRED_GROUPS = ("HK", "TW", "JP", "SG", "KR", "US")
+HEALTH_URL = "https://www.cloudflare.com/robots.txt"
+
+
+@dataclass
+class Candidate:
+    proxy: dict
+    source: str
+    country: str | None
+    evidence: int
+
+    @cached_property
+    def key(self):
+        config = {k: v for k, v in self.proxy.items() if k != "name"}
+        return hashlib.sha256(yaml.safe_dump(config).encode("utf-8")).hexdigest()[:24]
+
+
+def load_feed(source):
+    name, kind, urls = source
+    parse = load_clash_proxies if kind == "clash" else load_share_links
+    for url in urls:
+        nodes = [proxy for proxy in parse(fetch(url)) if valid(proxy)]
+        if nodes:
+            return name, nodes
+    return name, []
+
+
+def add_candidates(candidates, source, proxies, country_hint=None):
+    for proxy in proxies:
+        name = str(proxy.get("name") or "").strip()
+        explicit_exit = upstream_exit_cc(name) if source == "onlyactions" else None
+        country = country_hint or explicit_exit or detect_cc(name)
+        if source in SOURCE_COUNTRY_FILTERS and country not in SOURCE_COUNTRY_FILTERS[source]:
+            continue
+        evidence = UPSTREAM_LABEL
+        if (source == "onlyactions" and country_hint) or explicit_exit:
+            evidence = UPSTREAM_EXIT
+        elif country_hint or not country or source in SOURCE_COUNTRY_FILTERS:
+            evidence = CANDIDATE_ONLY
+        candidate = Candidate(proxy, source, country, evidence)
+        previous = candidates.get(candidate.key)
+        if previous is None or evidence < previous.evidence:
+            candidates[candidate.key] = candidate
+
+
+def proxy_scrape_nodes(text, country):
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return []
+    rows = data.get("proxies") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        return []
+
+    def number(value, default):
+        if type(value) is int or (type(value) is float and math.isfinite(value)):
+            return value
+        return default
+
+    ranked = []
+    for row in rows:
+        if not isinstance(row, dict) or row.get("alive") is not True or row.get("ssl") is not True:
+            continue
+        protocol = row.get("protocol")
+        location = row.get("ip_data")
+        if protocol not in ("http", "socks5"):
+            continue
+        if not isinstance(location, dict) or location.get("countryCode") != country:
+            continue
+        try:
+            address = ipaddress.ip_address(row.get("ip"))
+        except ValueError:
+            continue
+        proxy = {"type": protocol, "server": str(address), "port": row.get("port")}
+        if valid(proxy):
+            score = (
+                protocol != "socks5", -number(row.get("uptime"), 0),
+                number(row.get("timeout"), float("inf")), str(address), proxy["port"],
+            )
+            ranked.append((score, proxy))
+    return [proxy for _, proxy in sorted(ranked, key=lambda entry: entry[0])]
+
+
+def load_proxy_scrape(country):
+    query = urllib.parse.urlencode({
+        "request": "display_proxies", "proxy_format": "protocolipport",
+        "format": "json", "country": country.lower(),
+    })
+    return proxy_scrape_nodes(fetch(f"{PROXYSCRAPE_API}?{query}"), country)
+
+
+def load_candidates():
+    candidates = {}
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        priority_feeds = {cc: pool.submit(load_proxy_scrape, cc) for cc in PRIORITY_REGIONS}
+        for source, nodes in pool.map(load_feed, source_urls()):
+            add_candidates(candidates, source, nodes)
+            print(f"[{source}] 格式有效的候选 {len(nodes)} 条")
+        for cc, download in priority_feeds.items():
+            nodes = download.result()
+            add_candidates(candidates, PROXYSCRAPE, nodes, country_hint=cc)
+            print(f"[{PROXYSCRAPE}/{cc}] 格式有效的候选 {len(nodes)} 条")
+    return candidates
+
+
+def country_index(url):
+    try:
+        entries = json.loads(fetch(url))
+    except (ValueError, OSError):
+        return set()
+    if not isinstance(entries, list):
+        return set()
+    return {
+        entry["name"][:2] for entry in entries
+        if isinstance(entry, dict) and re.fullmatch(r"[A-Z]{2}\.txt", str(entry.get("name", "")))
+    } & COUNTRY_CODES
+
+
+def vpn_gate_proxy(row):
+    try:
+        profile = base64.b64decode(row[14], validate=True).decode("utf-8", errors="replace")
+    except (ValueError, binascii.Error):
+        return None
+    remote = re.search(r"^remote\s+(\S+)\s+(\d+)", profile, re.M)
+    protocol = re.search(r"^proto\s+(tcp(?:-client)?|udp)\s*$", profile, re.M)
+    if not remote or not protocol:
+        return None
+    proxy = {
+        "type": "openvpn", "server": remote[1], "port": int(remote[2]),
+        "proto": protocol[1].removesuffix("-client"),
+    }
+    for field in ("cipher", "auth", "remote-cert-tls"):
+        match = re.search(rf"^{field}[ \t]+(\S+)", profile, re.M)
+        if match:
+            proxy[field] = match[1]
+    for tag in ("ca", "cert", "key", "tls-auth", "tls-crypt"):
+        match = re.search(rf"<{tag}>\s*(.*?)\s*</{tag}>", profile, re.S)
+        if match:
+            proxy[tag] = match[1] + "\n"
+    direction = re.search(r"^key-direction[ \t]+([01])\s*$", profile, re.M)
+    if direction:
+        proxy["key-direction"] = int(direction[1])
+    return proxy if valid(proxy) else None
+
+
+def vpn_gate_candidates(text):
+    by_country = defaultdict(list)
+    for row in csv.reader(text.splitlines()):
+        if len(row) < 15 or row[6] not in COUNTRY_CODES or len(by_country.get(row[6], ())) >= 2:
+            continue
+        if proxy := vpn_gate_proxy(row):
+            by_country[row[6]].append(proxy)
+    return by_country
+
+
+def supplement_sparse_regions(candidates, focus, state, now):
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        primary_index = pool.submit(country_index, ONLYACTIONS_INDEX)
+        fast_index = pool.submit(country_index, FASTNODES_INDEX)
+        gate_fetch = pool.submit(fetch, VPN_GATE_URL)
+        primary = primary_index.result()
+        fast = fast_index.result()
+        gate = vpn_gate_candidates(gate_fetch.result())
+
+    live = Counter(
+        result["country"] for key in candidates
+        if (result := qualified_exit(state.get(key, {}), now))
+    )
+    codes = primary | fast | gate.keys()
+    held = [
+        record["hint"] or result["country"]
+        for key, record in state.items()
+        if key not in candidates and (result := qualified_exit(record, now, preview=True))
+    ]
+    pending = list(dict.fromkeys(cc for cc in held if cc in codes))
+    rotation = now // RETRY_AFTER
+    rest = sorted(codes - set(focus) - set(pending), key=lambda cc: (
+        live[cc], cc not in primary, hashlib.sha256(f"{rotation}-{cc}".encode()).digest(),
+    ))
+    selected = list(dict.fromkeys(pending + list(focus) + [
+        cc for cc in rest if live[cc] < MAX_REGION_NODES
+    ]))[:SUPPLEMENT_REGION_LIMIT]
+    jobs = []
+    for cc in selected:
+        if cc in primary or (not primary and cc in focus):
+            jobs.append((("onlyactions", cc), "share", [f"{ONLYACTIONS_ROOT}/{cc}.txt"]))
+        if cc in fast or (not fast and cc in focus):
+            jobs.append((("FastNodes/by-country", cc), "share", [f"{FASTNODES_ROOT}/{cc}.txt"]))
+        if cc in gate:
+            add_candidates(candidates, "VPN Gate", gate[cc], country_hint=cc)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for (source, cc), nodes in pool.map(load_feed, jobs):
+            add_candidates(candidates, source, nodes[:SUPPLEMENT_NODE_LIMIT], country_hint=cc)
+    return selected
+
+
+def retain_verified_candidates(candidates, state, now, profile):
+    if not state or not profile.is_file():
+        return
+    for proxy in load_clash_proxies(profile.read_text(encoding="utf-8")):
+        if not valid(proxy):
+            continue
+        candidate = Candidate(proxy, "", None, CANDIDATE_ONLY)
+        record = state.get(candidate.key, {})
+        if (record.get("source") != PROXYSCRAPE and candidate.key not in candidates
+                and (last := qualified_exit(record, now, preview=True))):
+            candidate.source = record["source"]
+            candidate.country = last["country"]
+            candidates[candidate.key] = candidate
+
+
+def choose_probes(candidates, state, now, focus, limit):
+    covered = Counter()
+    maintenance = []
+    pending = defaultdict(list)
+    for candidate in candidates.values():
+        record = state.get(candidate.key, {})
+        passes = recent_passes(record, now)
+        ready = qualified_exit(record, now)
+        if ready:
+            covered[ready["country"]] += 1
+        checks = record.get("checks", [])
+        min_wait = CONFIRM_AFTER if passes and not ready else RETRY_AFTER
+        if checks and now - checks[-1]["at"] < min_wait:
+            continue
+        if passes:
+            maintenance.append((passes[0]["at"], candidate))
+        else:
+            pending[candidate.country].append(candidate)
+
+    for nodes in pending.values():
+        nodes.sort(key=lambda node: (node.evidence, bool(state.get(node.key))))
+    focus_order = {cc: index for index, cc in enumerate(focus)}
+    ordered = sorted(pending, key=lambda cc: (
+        covered[cc] > 0, focus_order.get(cc, len(focus)), cc is None,
+        pending[cc][0].evidence, cc or "",
+    ))
+    maintenance.sort(key=lambda item: (item[1].country not in focus_order, item[0]))
+    selected, used_hosts = [], set()
+
+    def add(candidate):
+        host = candidate.proxy["server"]
+        if host not in used_hosts:
+            selected.append(candidate)
+            used_hosts.add(host)
+
+    # Reserve one third for new candidates, taking a pass across countries first.
+    maintenance_budget = limit - max(1, (limit + 2) // 3)
+    for _, candidate in maintenance:
+        if len(selected) >= maintenance_budget:
+            break
+        add(candidate)
+    for cc in focus:
+        focused = pending.get(cc, [])
+        supplement = [node for node in focused if node.source == PROXYSCRAPE]
+        distinct_protocols = {}
+        for node in supplement:
+            distinct_protocols.setdefault(node.proxy["type"], node)
+        seed = list(distinct_protocols.values())
+        for node in focused:
+            if len(seed) >= PRIORITY_REGION_PROBES:
+                break
+            if node not in seed:
+                seed.append(node)
+        for candidate in seed:
+            if len(selected) >= limit:
+                break
+            add(candidate)
+            focused.remove(candidate)
+    queue = deque(deque(pending[cc]) for cc in ordered if pending[cc])
+    while queue and len(selected) < limit:
+        region = queue.popleft()
+        add(region.popleft())
+        if region:
+            queue.append(region)
+    for _, candidate in maintenance:
+        if len(selected) >= limit:
+            break
+        add(candidate)
+    return selected
+
+
+def verify_candidates(candidates, args, state, now):
+    chosen = choose_probes(candidates, state, now, args.prioritize, args.probe_limit)
+    start = time.monotonic()
+    results, reason, context = probe_exits(args.mihomo, [
+        {**candidate.proxy, "name": candidate.key} for candidate in chosen
+    ])
+    outcomes = Counter()
+    sources = defaultdict(Counter)
+    corrected = []
+    checked_at = int(time.time())
+    for candidate in chosen:
+        observation = results.get(candidate.key)
+        if observation is None:
+            continue
+        status, country = observation.status, observation.country
+        if country not in COUNTRY_CODES:
+            status = "trace-failed" if status == PASS else status
+            country = None
+        if status == PASS and candidate.country != country:
+            corrected.append({"hint": candidate.country, "exit": country, "source": candidate.source})
+        if candidate.source == PROXYSCRAPE and country not in (None, candidate.country):
+            status = "wrong-country"
+        check = {"status": status, "country": country, "at": checked_at}
+        if status == PASS:
+            check.update({"network": observation.network, "latency_ms": observation.latency_ms})
+        record_check(state, candidate.key, candidate.source, check, candidate.country)
+        outcomes[status] += 1
+        sources[candidate.source][status] += 1
+    summary = {
+        **context, "scheduled": len(chosen), "attempted": len(results),
+        "passed": outcomes[PASS], "outcomes": dict(outcomes), "sources": dict(sources),
+        "reclassified": corrected,
+        "elapsed_seconds": round(time.monotonic() - start, 2),
+    }
+    if reason:
+        summary["batch_error"] = reason
+    write_output(args.probe_state, json.dumps(state, sort_keys=True, separators=(",", ":")) + "\n")
+    return summary
+
+
+def regional_nodes(candidates, state, now, preview=False):
+    regions = defaultdict(list)
+    for candidate in candidates.values():
+        record = state.get(candidate.key, {})
+        current = qualified_exit(record, now, preview)
+        if current is None:
+            continue
+        passes = recent_passes(record, now)
+        score = (
+            -len(passes) / len(record["checks"]), -current["at"],
+            median(check["latency_ms"] for check in passes), candidate.key,
+        )
+        regions[current["country"]].append((score, candidate, current["network"]))
+
+    order = sorted(regions, key=lambda cc: (
+        PREFERRED_GROUPS.index(cc) if cc in PREFERRED_GROUPS else len(PREFERRED_GROUPS), cc,
+    ))
+    selected = {}
+    for cc in order:
+        hosts, networks = set(), set()
+        nodes, backups = [], []
+        for _, candidate, network in sorted(regions[cc]):
+            host = candidate.proxy["server"]
+            if host in hosts:
+                continue
+            if network in networks:
+                backups.append(candidate)
+                continue
+            nodes.append(candidate)
+            hosts.add(host)
+            networks.add(network)
+            if len(nodes) == MAX_REGION_NODES:
+                break
+        for candidate in backups:
+            if len(nodes) == MAX_REGION_NODES:
+                break
+            host = candidate.proxy["server"]
+            if host not in hosts:
+                nodes.append(candidate)
+                hosts.add(host)
+        selected[cc] = nodes
+    return selected
+
+
+def write_output(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    staged = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    staged.write_text(data, encoding="utf-8")
+    staged.replace(path)
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, default=Path("."))
+    parser.add_argument("--mihomo", type=Path, help="Enable optional exit checks with this executable")
+    parser.add_argument("--probe-limit", type=int, choices=range(1, PROBE_LIMIT + 1), default=PROBE_LIMIT,
+                        metavar=f"1..{PROBE_LIMIT}")
+    parser.add_argument("--probe-state", type=Path, default=Path(".cache/exit-probes-v2.json"))
+    parser.add_argument("--preview", action="store_true",
+                        help="Make a local profile from a single completed two-target check")
+    parser.add_argument("--prioritize", nargs="+", choices=sorted(COUNTRY_CODES), default=PRIORITY_REGIONS,
+                        metavar="COUNTRY_CODE", help="Put these countries first in the optional check")
+    args = parser.parse_args()
+    if args.preview and (args.output_dir.resolve() == Path.cwd() or (args.output_dir / "README.md").exists()):
+        parser.error("--preview requires a separate --output-dir")
+    if args.mihomo:
+        args.mihomo = args.mihomo.resolve()
+        if not args.mihomo.is_file() or not os.access(args.mihomo, os.X_OK):
+            parser.error("--mihomo must point to an executable file")
+    args.prioritize = tuple(dict.fromkeys(args.prioritize))
+    return args
 
 
 def main():
-    merged, stats, seen, source_of = [], {}, set(), {}
-    for tag, kind, urls in source_urls():
-        text = None
-        for u in urls:
-            text = fetch(u)
-            if text and len(text) > 200:
-                break
-        if not text:
-            stats[tag] = 0
-            print(f"[{tag}] 抓取失败，本轮跳过")
-            continue
-        plist = load_clash_proxies(text) if kind == "clash" else load_share_links(text)
-        ok = 0
-        for p in plist:
-            if not valid(p):
-                continue
-            key = (str(p.get("type")).lower(), p.get("server"), p.get("port"),
-                   str(p.get("uuid") or p.get("password") or "")[:16])
-            if key in seen:
-                continue
-            seen.add(key)
-            ok += 1
-            base = str(p.get("name") or "node").strip().replace("\n", " ")[:60]
-            p["name"] = f"[{tag}#{ok:03d}] {base}"
-            source_of[p["name"]] = tag
-            merged.append(p)
-        stats[tag] = ok
-        print(f"[{tag}] 有效节点 {ok} 个（原始 {len(plist)}）")
-    print(f"合计去重后节点: {len(merged)}")
+    args = parse_args()
+    start = time.monotonic()
+    now = int(time.time())
+    candidates = load_candidates()
+    state = load_state(args.probe_state, now, COUNTRY_CODES)
+    retain_verified_candidates(candidates, state, now, args.output_dir / "clash.yaml")
+    report = {"mode": "preview" if args.preview else "release"}
+    if args.mihomo:
+        report["supplement_regions"] = supplement_sparse_regions(candidates, args.prioritize, state, now)
+        report["probe"] = verify_candidates(candidates, args, state, int(time.time()))
 
-    # ---- 国家分组：名称识别 + GeoIP 补识别 ----
-    country_of = {p["name"]: detect_cc(p["name"]) for p in merged}
-    print(f"名称识别国别: {sum(1 for v in country_of.values() if v)}/{len(merged)}")
-    enrich_cc(merged, country_of)
+    now = int(time.time())
+    qualified = regional_nodes(candidates, state, now)
+    regions = regional_nodes(candidates, state, now, preview=True) if args.preview else qualified
+    report["sources"] = dict(Counter(c.source for c in candidates.values()))
 
-    unknown_names = [p for p in merged if not country_of.get(p["name"])]
-    filtered_count = len(unknown_names)
-    # Keep only nodes with a resolved country; unknown nodes are not published.
-    merged = [p for p in merged if country_of.get(p["name"])]
-
-    before_source_filter = len(merged)
-    merged = [
-        p for p in merged
-        if source_of[p["name"]] not in SOURCE_COUNTRY_FILTERS
-        or country_of[p["name"]] in SOURCE_COUNTRY_FILTERS[source_of[p["name"]]]
-    ]
-    print(f"源级国家过滤: 保留 {len(merged)}/{before_source_filter} 个节点")
-
-    stats = {
-        tag: sum(1 for p in merged if p["name"].startswith(f"[{tag}#"))
-        for tag in stats
-    }
-
-    country_buckets = {}
-    for p in merged:
-        country_buckets.setdefault(country_of[p["name"]], []).append(p)
-
-    TEST_URL = "https://www.youtube.com/generate_204"
-    POPULAR = ["HK", "TW", "JP", "SG", "KR", "US"]
-    ordered = sorted(country_buckets.items(),
-                     key=lambda kv: (POPULAR.index(kv[0]) if kv[0] in POPULAR else 90, -len(kv[1])))
-    small_countries = [cc for cc, proxies in ordered if len(proxies) < MIN_COUNTRY_NODES]
-    if small_countries:
-        ordered = [(cc, proxies) for cc, proxies in ordered if len(proxies) >= MIN_COUNTRY_NODES]
-        print(f"少于 {MIN_COUNTRY_NODES} 个节点的国家已隐藏: {len(small_countries)} 个")
-
-    # Use short, country-prefixed names; the source tag is intentionally omitted.
-    buckets = {}
-    for cc, proxies in ordered:
-        width = max(2, len(str(len(proxies))))
-        for index, proxy in enumerate(proxies, 1):
-            proxy["name"] = f"{flag_of(cc)} {CC_NAME.get(cc, cc)} {index:0{width}d}"
-        buckets[cc] = [p["name"] for p in proxies]
-
-    def ut(gname, ns, interval=None):
-        # Larger country groups use 120s; smaller groups use 60s.
-        if interval is None:
-            interval = 120 if len(ns) >= 100 else 60
-        return {"name": gname, "type": "url-test", "url": TEST_URL,
-                "interval": interval, "tolerance": 100, "lazy": True, "proxies": ns}
-
+    proxies = []
     country_groups = []
-    for cc, _ in ordered:
-        ns = buckets[cc]
-        country_groups.append(ut(f"{flag_of(cc)} {CC_NAME.get(cc, cc)}·{len(ns)}", ns))
-    n_real_groups = len(country_groups)
-
-    group_names = [g["name"] for g in country_groups]
-    # Country groups are the only proxy branches exposed to the client.
+    breadth = Counter(c.country for c in candidates.values() if c.country)
+    scoped_passes = Counter(
+        result["country"] for key in candidates
+        if (result := qualified_exit(state.get(key, {}), now, preview=True))
+    )
+    report["regions"] = {
+        cc: {
+            "candidates": breadth[cc], "passed_nodes": scoped_passes[cc],
+            "profile_nodes": len(regions.get(cc, ())), "qualified_nodes": len(qualified.get(cc, ())),
+        }
+        for cc in sorted(breadth.keys() | scoped_passes.keys())
+    }
+    for cc, selected in regions.items():
+        country_name = f"{flag_of(cc)} {CC_NAME.get(cc, cc)}"
+        names = []
+        for index, candidate in enumerate(selected, 1):
+            name = f"{country_name} {index:02}"
+            names.append(name)
+            proxies.append({**candidate.proxy, "name": name})
+        country_groups.append({
+            "name": country_name,
+            "type": "fallback",
+            "url": HEALTH_URL,
+            "interval": 300,
+            "timeout": 7000,
+            "expected-status": "200",
+            "lazy": True,
+            "proxies": names,
+        })
+    country_names = [group["name"] for group in country_groups]
     groups = [
         {"name": "🚀 节点选择", "type": "select",
-         "proxies": group_names + ["DIRECT"]},
-    ] + country_groups
-
-    top = sorted(buckets.items(), key=lambda kv: -len(kv[1]))[:10]
-    print(f"分组完成: {n_real_groups} 个国家组")
-    print(f"已过滤未标注节点: {filtered_count} 个")
-    print("国别 TOP10: " + ", ".join(f"{CC_NAME.get(cc, cc)}{len(ns)}" for cc, ns in top))
+         "proxies": (country_names or ["REJECT"]) + ["DIRECT"]},
+        *country_groups,
+    ]
 
     clash = {
         "mixed-port": 7890,
         "allow-lan": True,
         "mode": "rule",
         "log-level": "info",
-        "ipv6": False,
+        "ipv6": True,
         "dns": {
             "enable": True,
             "listen": "0.0.0.0:1053",
@@ -741,7 +1029,7 @@ def main():
             "fake-ip-filter": ["*.lan", "*.local", "localhost.*", "*.msftconnecttest.com",
                                "*.msftncsi.com", "time.*.com", "*.stun.*.*"],
         },
-        "proxies": merged,
+        "proxies": proxies,
         "proxy-groups": groups,
         "rules": [
             "IP-CIDR,10.0.0.0/8,DIRECT,no-resolve",
@@ -752,38 +1040,52 @@ def main():
             "MATCH,🚀 节点选择",
         ],
     }
-    with open("clash.yaml", "w", encoding="utf-8") as f:
-        yaml.dump(clash, f, Dumper=QuotedStringDumper, allow_unicode=True,
-                  sort_keys=False, default_flow_style=False)
+    links = []
+    for proxy in proxies:
+        linker = LINKERS.get(proxy["type"])
+        if linker:
+            try:
+                links.append(linker(proxy))
+            except (KeyError, ValueError, TypeError):
+                continue
 
-    links, skipped = [], 0
-    for p in merged:
-        linker = LINKERS.get(str(p.get("type")).lower())
-        if not linker:
-            skipped += 1
-            continue
-        try:
-            links.append(linker(p))
-        except Exception:
-            skipped += 1
-    v2 = base64.b64encode("\n".join(links).encode("utf-8")).decode()
-    with open("v2ray.txt", "w", encoding="utf-8") as f:
-        f.write(v2)
-    print(f"v2ray.txt: {len(links)} 条分享链接（{skipped} 个类型不支持已跳过）")
+    header = "# Local preview: exit passed, cross-window confirmation may still be pending.\n" if args.preview else ""
+    write_output(args.output_dir / "clash.yaml",
+                 header + yaml.dump(clash, Dumper=QuotedStringDumper, allow_unicode=True, sort_keys=False))
+    write_output(args.output_dir / "v2ray.txt", b64e("\n".join(links)))
 
-    now = datetime.now(BJT).strftime("%Y-%m-%d %H:%M:%S 北京时间")
-    stat_rows = "\n".join(f"| {k} | {v} |" for k, v in stats.items())
-    block = (f"<!--STATS-->\n更新于 **{now}**，共 **{len(merged)}** 个去重节点\n\n"
-             f"| 上游源 | 节点数 |\n|---|---|\n{stat_rows}\n<!--/STATS-->")
-    try:
-        with open("README.md", encoding="utf-8") as f:
-            readme = f.read()
-        readme = re.sub(r"<!--STATS-->.*<!--/STATS-->", block, readme, flags=re.S)
-        with open("README.md", "w", encoding="utf-8") as f:
-            f.write(readme)
-    except FileNotFoundError:
-        pass
-    print("完成：clash.yaml / v2ray.txt / README.md 已更新")
+    report.update({
+        "profile_nodes": len(proxies),
+        "profile_regions": len(regions),
+        "single_node_groups": sum(len(nodes) == 1 for nodes in regions.values()),
+        "qualified_regions": len(qualified),
+        "qualified_nodes": sum(map(len, qualified.values())),
+        "verified_regions": len(scoped_passes),
+        "as_of": datetime.fromtimestamp(now, BJT).isoformat(timespec="seconds"),
+        "elapsed_seconds": round(time.monotonic() - start, 2),
+    })
+    write_output(args.output_dir / "coverage.json",
+                 json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+
+    readme_path = args.output_dir / "README.md"
+    if readme_path.exists():
+        timestamp = datetime.now(BJT).strftime("%Y-%m-%d %H:%M:%S 北京时间")
+        sources = Counter(node.source for nodes in regions.values() for node in nodes)
+        rows = "\n".join(f"| {tag} | {count} |" for tag, count in sources.items())
+        stats = (
+            f"<!--STATS-->\n更新于 **{timestamp}**，共 **{len(proxies)}** 条节点、"
+            f"**{len(regions)}** 个已通过跨时段复验的国家和地区。\n\n"
+            f"| 上游源 | 发布节点 |\n|---|---|\n{rows}\n<!--/STATS-->"
+        )
+        readme = readme_path.read_text(encoding="utf-8")
+        write_output(readme_path, re.sub(r"<!--STATS-->.*?<!--/STATS-->", lambda _: stats,
+                                        readme, flags=re.S))
+
+    print(f"{'本地预览' if args.preview else '生成订阅'} {len(proxies)} 条节点、{len(regions)} 个地区，"
+          f"正式合格 {len(qualified)} 个地区，用时 {report['elapsed_seconds']} 秒")
+    if "probe" in report:
+        print("出口复核", json.dumps(report["probe"], ensure_ascii=False))
+
 
 if __name__ == "__main__":
     main()

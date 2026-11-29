@@ -1,6 +1,6 @@
 # proxy-pool
 
-自动聚合多个公开免费节点源，去重后生成 **Clash** 和 **v2rayN** 两种订阅，每 6 小时由 GitHub Actions 自动更新。
+自动聚合公开免费节点，按实测出口生成 **Clash** 和 **v2rayN** 订阅。GitHub Actions 约每两小时重新筛选一次。
 
 ## 订阅地址
 
@@ -18,84 +18,50 @@ https://raw.githubusercontent.com/yongce-liu/proxy-pool/main/clash.yaml
 https://raw.githubusercontent.com/yongce-liu/proxy-pool/main/v2ray.txt
 ```
 
-仓库地址：<https://github.com/yongce-liu/proxy-pool>。GitHub Actions 每 6 小时自动更新订阅文件。
+仓库地址：<https://github.com/yongce-liu/proxy-pool>。订阅地址固定，筛选通过的节点随更新滚动替换。
 
-## Clash 版内置策略组
+## Clash 国家和地区组
 
-- **🚀 节点选择**：直接按国家/地区列出所有可用节点组，不再提供精选、全池自动或平铺全部节点入口
-- **国家/地区组**：每个国家一个 url-test 组，只在该国节点内自动选择延迟最低的节点
-- **未标注节点**：无法识别国家/地区的节点会在生成订阅时直接过滤，不发布到订阅文件
-- 国别识别：优先解析节点名（国旗 emoji / 中文国名 / ISO 代码），再用 MaxMind 本地库补识别，最后用 `ip.sb` / `ipinfo.io` 查询 IP 归属地
+打开 **🚀 节点选择** 后直接选国家或地区。组名固定，节点名采用 `🇯🇵 日本 01` 这类短名称。每组有 1–3 个不同入口主机，优先选不同出口网段。Mihomo 的 `fallback` 按组内顺序选择健康节点。
 
-策略组层级如下：
+上游出口标注用于挑选候选。正式组按真实代理请求观测到的出口国家归类。节点须在最近 24 小时内相隔至少一小时两次完成出口核对，并通过 Google 或维基百科的 HTTPS 请求。出口改变时撤下原地区记录，连续两次连接失败时暂停发布。一个节点通过复验即可开组。
 
-```
-🚀 节点选择
-├── 🇭🇰 香港·74
-├── 🇯🇵 日本·65
-├── 🇺🇸 美国·447
-├── 🇸🇬 新加坡·107
-├── ...
-└── DIRECT
-```
-
-国家组名称会带节点数量（例如 `🇯🇵 日本·65`），方便判断该组规模。未标注节点不会进入任何组。
-
-节点名称会统一缩短为“国旗 + 国家/地区 + 序号”，例如：
-
-```text
-🇯🇵 日本 01
-🇺🇸 美国 01
-🇺🇸 美国 02
-```
-
-不再保留原始来源前缀和长节点名，方便在客户端里查看。
-
-分流规则：内网 IP 直连 → GEOIP CN 直连 → 其余走代理。
-
-## 使用建议
-
-1. 客户端把订阅**自动更新间隔设为 6 小时**（与仓库更新节奏一致）
-2. 直接在 **🚀 节点选择** 里选择国家/地区
-3. 每个国家组会自动使用该国延迟最低的节点
-4. 免费节点波动大，失效节点会被客户端测速自动跳过
+分流顺序为内网 IP 直连、GEOIP CN 直连、其余使用所选策略组。
 
 ## 本地运行
 
-项目使用 [uv](https://docs.astral.sh/uv/) 管理 Python 依赖：
+项目使用 [uv](https://docs.astral.sh/uv/) 管理 Python 依赖。常规 GitHub Actions 更新使用同一条聚合命令。
 
 ```bash
 uv sync --frozen
 uv run --frozen python scripts/aggregate.py
 ```
 
+使用独立目录生成即时预览。预览收录通过一轮双站检查的节点，每批最多检查 60 条候选，复核阶段上限约 60 秒。预览 YAML 包含标记，放在单独的目录和缓存中。
+
+```bash
+uv run --frozen python scripts/aggregate.py \
+  --preview --output-dir .local-test/preview \
+  --probe-state .local-test/preview/exit-probes-v2.json \
+  --mihomo /path/to/mihomo
+```
+
+增量复核默认优先为土耳其和印尼各安排最多 4 个新候选，包含目录中可供测试的 HTTP 和 SOCKS5 类型。可用 `--prioritize` 指定其他优先地区。
+
+在一小时后的另一个时段使用相同缓存复验。去掉 `--preview` 并指定其他输出目录，可以查看正式准入结果。`coverage.json` 中的 `profile_regions` 是生成配置的分组数，`qualified_regions` 是通过正式准入的地区数。实际可用性会随网络和时间变化。
+
+手动或定时运行 `aggregate-nodes` 都会执行限额复核。历次检查和订阅产物随 Git 提交保存，历史记录采用配置指纹、出口地区和网段指纹。首次通过正式准入后，工作流用验证版替换原线上订阅。
+
 ## 上游源
 
-默认采用质量优先的源：
+- [onlyactions/proxy-scanner](https://github.com/onlyactions/proxy-scanner) 提供出口地区标注和分地区文件。
+- [learnLi/free-nodes](https://github.com/learnLi/free-nodes) 的大陆筛选版和 [rtwo2/FastNodes](https://github.com/rtwo2/FastNodes) 在 `outputs` 分支上的 Xray 验证版补充候选。验证时按地区读取缺口文件。
+- [VPN Gate](https://www.vpngate.net/en/) 的 OpenVPN 公开配置用于缺口地区。通过验证的 OpenVPN 节点可在支持该协议的 Mihomo 客户端使用。
+- [ProxyScrape](https://proxyscrape.com/free-proxy-list) 为土耳其和印尼提供额外候选。每轮获取当前目录，并对照真实出口验证国别。一个地区只有存在符合正式准入的节点时才出现在订阅中。
+- 继续读取 [zueston/proxy-hub](https://github.com/zueston/proxy-hub)、[shifeiquan520/shifeiquan3](https://github.com/shifeiquan520/shifeiquan3)、[snakem982/proxypool](https://github.com/snakem982/proxypool)、[0xRadikal/Free-v2ray-Configs](https://github.com/0xRadikal/Free-v2ray-Configs)、[nodesradar/nodesradar-en](https://github.com/nodesradar/nodesradar-en) 和 [735754647/Free-Nodes](https://github.com/735754647/Free-Nodes)。
+- [Barabama/FreeNodes](https://github.com/Barabama/FreeNodes)、[anaer/Sub](https://github.com/anaer/Sub) 和 [MhdiTaheri/V2rayCollector](https://github.com/MhdiTaheri/V2rayCollector) 用于补充土耳其候选。
 
-- [onlyactions/proxy-scanner](https://github.com/onlyactions/proxy-scanner)：真实隧道测活并验证出口 IP
-- [zueston/proxy-hub](https://github.com/zueston/proxy-hub)：真实代理测速后输出
-- [shifeiquan520/shifeiquan3](https://github.com/shifeiquan520/shifeiquan3)：自动测活
-- [snakem982/proxypool](https://github.com/snakem982/proxypool)：Proxypool 输出
-- [0xRadikal/Free-v2ray-Configs](https://github.com/0xRadikal/Free-v2ray-Configs)：多轮验证
-- [nodesradar/nodesradar-en](https://github.com/nodesradar/nodesradar-en)：每日测试
-- [735754647/Free-Nodes](https://github.com/735754647/Free-Nodes)：Mihomo 连通性测试
-- 土耳其节点额外从 `anaer`、`Barabama`、`MhdiTaheri` 中单独筛选，只保留 `TR` 节点
-
-所有节点都必须先通过国家/地区识别，识别失败的节点不会发布。
-
-少于 2 个节点的国家/地区组默认隐藏，避免客户端里出现大量单节点超时组。
-
-### 土耳其补充
-
-- [Barabama/FreeNodes](https://github.com/Barabama/FreeNodes)、[anaer/Sub](https://github.com/anaer/Sub)、[MhdiTaheri/V2rayCollector](https://github.com/MhdiTaheri/V2rayCollector)：只抽取 `TR` 节点，不接入这些池子的其他国家节点。
-
-### 未默认接入的原始大池
-
-- [Alirewa/V2ray-Configs](https://github.com/Alirewa/V2ray-Configs)：原始池数量大，但未做统一质量筛选，已从默认源移除。
-- [vxiaov/free_proxies](https://github.com/vxiaov/free_proxies) 和 [awesome-vpn](https://github.com/awesome-vpn/awesome-vpn)：抽样延迟测试中超时比例很高，已从默认源移除。
-
-## 当前统计
+## 已发布订阅统计
 
 <!--STATS-->
 更新于 **2026-11-29 07:44:35 北京时间**，共 **1947** 个去重节点

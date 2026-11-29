@@ -2,8 +2,12 @@ name: aggregate-nodes
 
 on:
   schedule:
-    - cron: '23 */6 * * *'   # 每 6 小时（UTC），避开整点高峰
-  workflow_dispatch:          # 支持手动触发
+    - cron: '23 */2 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -11,28 +15,52 @@ permissions:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
 
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
 
-      - name: Install deps
+      - name: Install dependencies
         run: uv sync --frozen
 
-      - name: Aggregate nodes
-        run: uv run --frozen python scripts/aggregate.py
+      - name: Install verified Mihomo
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 2 --max-time 40 \
+            'https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-linux-amd64-compatible-v1.19.34.gz' \
+            -o mihomo.gz
+          echo '2763f5b414527f7baf6dc57e3f82f3ab561eedf34bfd7c2f2cde1f7e592efe06  mihomo.gz' | sha256sum -c -
+          gzip -dc mihomo.gz > mihomo
+          chmod +x mihomo
 
-      - name: Commit & push if changed
+      - name: Filter and verify exit nodes
+        run: |
+          uv run --frozen python scripts/aggregate.py \
+            --mihomo "$RUNNER_TEMP/mihomo" \
+            --probe-state .github/exit-probes.json
+
+      - name: Validate subscription
+        run: |
+          test_dir="$(mktemp -d "$RUNNER_TEMP/proxy-pool.XXXXXX")"
+          "$RUNNER_TEMP/mihomo" -t -d "$test_dir" -f "$PWD/clash.yaml"
+
+      - name: Commit and publish if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add clash.yaml v2ray.txt README.md
-          if git diff --cached --quiet; then
-            echo "节点无变化，跳过提交"
+          git add .github/exit-probes.json
+          if git cat-file -e HEAD:coverage.json 2>/dev/null ||
+             jq -e '.qualified_nodes > 0' coverage.json >/dev/null; then
+            git add clash.yaml v2ray.txt coverage.json README.md
           else
-            git commit -m "chore: update nodes $(date -u +'%Y-%m-%d %H:%M UTC')"
+            echo 'Keep the legacy profile while accumulating cross-window observations.'
+          fi
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: refresh verified nodes $(date -u +'%Y-%m-%d %H:%M UTC')"
             git push
           fi
