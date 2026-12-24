@@ -2,46 +2,52 @@
   "mode": "release",
   "required_origin": "CN",
   "sources": {
-    "zueston": 793,
-    "learnLi": 273,
+    "zueston": 795,
     "0xRadikal": 3700,
+    "learnLi": 330,
     "shifeiquan": 198,
-    "nodesradar": 205,
-    "snakem982": 51,
-    "735754647": 60,
-    "FastNodes": 470,
+    "nodesradar": 193,
+    "snakem982": 20,
+    "735754647": 34,
+    "FastNodes": 507,
     "Barabama": 2,
     "anaer": 5,
     "MhdiTaheri": 3,
-    "ProxyScrape": 83
+    "ProxyScrape": 85
   },
   "regions": {
     "AE": {
-      "candidates": 13,
+      "candidates": 10,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "AL": {
-      "candidates": 5,
+      "candidates": 3,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "AM": {
+      "candidates": 1,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "AR": {
-      "candidates": 13,
+      "candidates": 8,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "AT": {
-      "candidates": 25,
+      "candidates": 26,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "AU": {
-      "candidates": 10,
+      "candidates": 9,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -59,13 +65,13 @@
       "qualified_nodes": 0
     },
     "BG": {
-      "candidates": 13,
+      "candidates": 11,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "BR": {
-      "candidates": 18,
+      "candidates": 21,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -77,13 +83,13 @@
       "qualified_nodes": 0
     },
     "CA": {
-      "candidates": 239,
+      "candidates": 243,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "CH": {
-      "candidates": 99,
+      "candidates": 104,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -95,7 +101,7 @@
       "qualified_nodes": 0
     },
     "CN": {
-      "candidates": 1,
+      "candidates": 2,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -107,19 +113,19 @@
       "qualified_nodes": 0
     },
     "CY": {
-      "candidates": 1,
+      "candidates": 2,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "CZ": {
-      "candidates": 10,
+      "candidates": 8,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "DE": {
-      "candidates": 434,
+      "candidates": 424,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -131,7 +137,7 @@
       "qualified_nodes": 0
     },
     "EE": {
-      "candidates": 25,
+      "candidates": 29,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -143,19 +149,19 @@
       "qualified_nodes": 0
     },
     "ES": {
-      "candidates": 80,
+      "candidates": 79,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "FI": {
-      "candidates": 30,
+      "candidates": 32,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "FR": {
-      "candidates": 330,
+      "candidates": 323,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -167,13 +173,13 @@
       "qualified_nodes": 0
     },
     "GR": {
-      "candidates": 7,
+      "candidates": 9,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "HK": {
-      "candidates": 44,
+      "candidates": 40,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -191,13 +197,13 @@
       "qualified_nodes": 0
     },
     "ID": {
-      "candidates": 73,
+      "candidates": 88,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "IE": {
-      "candidates": 32,
+      "candidates": 36,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -209,13 +215,13 @@
       "qualified_nodes": 0
     },
     "IN": {
-      "candidates": 11,
+      "candidates": 12,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "IR": {
-      "candidates": 5,
+      "candidates": 6,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -227,13 +233,13 @@
       "qualified_nodes": 0
     },
     "IT": {
-      "candidates": 110,
+      "candidates": 108,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "JP": {
-      "candidates": 74,
+      "candidates": 70,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -245,7 +251,7 @@
       "qualified_nodes": 0
     },
     "KR": {
-      "candidates": 29,
+      "candidates": 31,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -263,13 +269,13 @@
       "qualified_nodes": 0
     },
     "LT": {
-      "candidates": 17,
+      "candidates": 15,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "LU": {
-      "candidates": 8,
+      "candidates": 10,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -281,7 +287,7 @@
       "qualified_nodes": 0
     },
     "MD": {
-      "candidates": 9,
+      "candidates": 11,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -299,7 +305,7 @@
       "qualified_nodes": 0
     },
     "MY": {
-      "candidates": 5,
+      "candidates": 4,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -317,13 +323,13 @@
       "qualified_nodes": 0
     },
     "NL": {
-      "candidates": 300,
+      "candidates": 293,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "NO": {
-      "candidates": 16,
+      "candidates": 15,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -353,7 +359,7 @@
       "qualified_nodes": 0
     },
     "PL": {
-      "candidates": 51,
+      "candidates": 52,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -371,31 +377,37 @@
       "qualified_nodes": 0
     },
     "RS": {
-      "candidates": 9,
+      "candidates": 11,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "RU": {
-      "candidates": 47,
+      "candidates": 39,
+      "passed_nodes": 0,
+      "profile_nodes": 0,
+      "qualified_nodes": 0
+    },
+    "SA": {
+      "candidates": 1,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "SC": {
-      "candidates": 3,
+      "candidates": 5,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "SE": {
-      "candidates": 95,
+      "candidates": 92,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "SG": {
-      "candidates": 112,
+      "candidates": 123,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -407,7 +419,7 @@
       "qualified_nodes": 0
     },
     "TH": {
-      "candidates": 3,
+      "candidates": 5,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -425,13 +437,13 @@
       "qualified_nodes": 0
     },
     "TR": {
-      "candidates": 40,
+      "candidates": 25,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "TW": {
-      "candidates": 14,
+      "candidates": 16,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -443,19 +455,19 @@
       "qualified_nodes": 0
     },
     "US": {
-      "candidates": 2525,
+      "candidates": 2550,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "VN": {
-      "candidates": 2,
+      "candidates": 3,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
     },
     "ZA": {
-      "candidates": 11,
+      "candidates": 12,
       "passed_nodes": 0,
       "profile_nodes": 0,
       "qualified_nodes": 0
@@ -468,6 +480,6 @@
   "qualified_nodes": 0,
   "verified_regions": 0,
   "last_mainland_probe": null,
-  "as_of": "2026-12-25T01:22:41+08:00",
-  "elapsed_seconds": 8.58
+  "as_of": "2026-12-25T07:06:31+08:00",
+  "elapsed_seconds": 8.64
 }
